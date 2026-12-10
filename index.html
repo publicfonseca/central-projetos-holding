@@ -179,15 +179,16 @@ input[type=date].cin{font-size:13px}
 .empty{padding:36px;text-align:center;color:var(--mute)}
 .note{background:var(--sel);border-radius:8px;padding:10px 14px;font-size:14px;margin-bottom:14px}
 /* drawer */
+html:has(.drawer),body:has(.drawer){overflow:hidden}
 .ov{position:fixed;inset:0;background:#0005;z-index:70}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--panel);z-index:71;display:flex;flex-direction:column;box-shadow:-10px 0 40px #0003}
-.dhd{padding:16px 20px 0}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(760px,100%);background:var(--panel);z-index:71;overflow-y:auto;box-shadow:-10px 0 40px #0003}
+.dhd{position:sticky;top:0;z-index:3;background:var(--panel);padding:16px 20px 0}
 .dhd input.title{font-size:22px;font-weight:700;border:1px solid transparent;border-radius:6px;padding:4px 6px;width:100%;background:none}
 .dhd input.title:hover{border-color:var(--line)}
-.dprops{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px 12px;font-size:14px;margin:12px 6px;align-items:center}
+.dprops{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px 16px;font-size:16px;margin:12px 6px;align-items:center}
 .dprops>span{color:var(--mute)}
-.dprops .cellbox{position:relative;height:32px;border-radius:4px;overflow:hidden}
-.dbody{flex:1;overflow:auto;padding:12px 20px 30px}
+.dprops .cellbox{position:relative;height:42px;border-radius:4px;overflow:hidden}
+.dbody{padding:0 20px 30px}
 .upd{border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px}
 .upd .h{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-bottom:6px}
 .upd .h b{color:var(--ink)}
@@ -210,6 +211,9 @@ textarea.ta{width:100%;min-height:80px;border:1px solid var(--line);border-radiu
 .checks{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .checks label{flex-direction:row;align-items:center;gap:6px;border:1px solid var(--line);border-radius:14px;padding:4px 10px;color:var(--ink)}
 .checks input{height:auto}
+.checks label[hidden]{display:none}
+.drawtabs{margin:6px 0 4px;position:sticky;top:0;background:var(--panel);z-index:2}
+.drawtabs button{font-size:15px;padding:10px 14px}
 /* list tables */
 .lt{width:100%;border-collapse:collapse;background:var(--panel);font-size:14px}
 .lt th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;padding:9px 10px;border-bottom:1px solid var(--line)}
@@ -406,23 +410,24 @@ function pop(anchor,html,cb){
 function closePop(){$('#pop').hidden=true;popCb=null}
 document.addEventListener('mousedown',e=>{if(!$('#pop').hidden&&!e.target.closest('#pop'))closePop();if(!e.target.closest('.gsearch'))$('#res').hidden=true});
 const swatches=(M,K)=>K.map(k=>`<button class="sw" data-v="${k}" style="background:${M[k].c}">${M[k].n}</button>`).join('');
-const peoplePop=(sel)=>`<button class="opt" data-v="">${av('')} Sem responsável</button>`+S.membros.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>`<button class="opt" data-v="${esc(m.id)}">${av(m.id)}<span>${esc(m.nome)}<br><span class="small">${esc(m.funcao||'')} · ${esc(nm('setores',m.setorId))}</span></span>${m.id===sel?' '+IC.chk:''}</button>`).join('');
-const setorPop=()=>`<button class="opt" data-v="">Sem setor</button>`+S.setores.map(s=>`<button class="opt" data-v="${esc(s.id)}"><span class="dot" style="background:${GC[S.setores.indexOf(s)%GC.length]}"></span>${esc(s.nome)}</button>`).join('');
+const peoplePop=(sel,p,modo)=>{const pSet=p?.setores||[],lista=modo==='equipe'?S.membros.filter(m=>[p?.gestorId,...(p?.equipe||[])].includes(m.id)):(modo==='tarefa'&&pSet.length?S.membros.filter(m=>pSet.includes(m.setorId)||m.id===sel):S.membros);return (modo==='equipe'?'':`<button class="opt" data-v="">${av('')} Sem responsável</button>`)+lista.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>`<button class="opt" data-v="${esc(m.id)}">${av(m.id)}<span>${esc(m.nome)}<br><span class="small">${esc(m.funcao||'')} · ${esc(nm('setores',m.setorId))}</span></span>${m.id===sel?' '+IC.chk:''}</button>`).join('');};
+const setorPop=(p,novo)=>{const lst=p?.setores?.length?S.setores.filter(s=>p.setores.includes(s.id)):S.setores;return `<button class="opt" data-v="">Sem setor</button>`+lst.map(s=>`<button class="opt" data-v="${esc(s.id)}"><span class="dot" style="background:${GC[S.setores.indexOf(s)%GC.length]}"></span>${esc(s.nome)}</button>`).join('');};
 
 /* ================= etapas: gravar ================= */
-const logp=(e,txt)=>{e.log=[{t:Date.now(),by:me(),txt},...(e.log||[])].slice(0,60)};
-async function notify(membroId,texto,projetoId,etapaId){if(!membroId)return;await save('notificacoes',{id:uid(),membroId,texto,projetoId,etapaId,t:Date.now(),lida:false},false)}
+const logp=(e,txt)=>{e.log=[{t:Date.now(),by:me(),txt},...(e.log||[])].slice(0,1000)};
+async function notify(membroId,texto,projetoId,etapaId,comEmail=false){if(!membroId)return;const m=by('membros',membroId);await save('notificacoes',{id:uid(),membroId,texto,projetoId,etapaId,t:Date.now(),lida:false,email:m?.email||'',enviarEmail:comEmail&&!!m?.email},false)}
+async function avisar(ids,texto,projetoId,etapaId=''){for(const id of [...new Set(ids.filter(Boolean))])if(id!==me())await notify(id,texto,projetoId,etapaId,true)}
 async function setEtapa(id,patch,txt){
   const before=by('etapas',id);if(!before)return;
-  const n={...before,...patch};if(txt)logp(n,txt);
+  const n={...before,...patch};if(patch.updates&&patch.updates.length>(before.updates||[]).length)txt='Atualização: "'+patch.updates[0].txt.slice(0,300)+'"';if(txt)logp(n,txt);
   if(n.status==='concluido'&&before.status!=='concluido'){n.progresso=100;n.concluidoEm=ymd(today())}
   await save('etapas',n);
   const p=projOf(n);
-  if((n.status==='tarefa'&&before.status!=='tarefa')||(n.responsavelId!==before.responsavelId&&isOpen(n)))await notify(n.responsavelId,`Tarefa "${n.nome}" do projeto "${p?.nome}" está com você`,n.projetoId,n.id);
+  if(n.responsavelId!==before.responsavelId&&isOpen(n))await notify(n.responsavelId,`Tarefa "${n.nome}" do projeto "${p?.nome}" está com você`,n.projetoId,n.id,true);
+  if(n.status!==before.status)await avisar([n.responsavelId,p?.gestorId,...(p?.equipe||[])],`Tarefa "${n.nome}" do projeto "${p?.nome}" mudou de status: ${ST[before.status]?.n||'—'} → ${ST[n.status]?.n||'—'}`,n.projetoId,n.id);
   if(n.status==='concluido'&&before.status!=='concluido'){
     const nx=etapasOf(n.projetoId).filter(e=>e.id!==n.id&&(e.ordem||0)>=(n.ordem||0)&&['planejamento','pendente'].includes(e.status)).sort((a,b)=>(a.ordem||0)-(b.ordem||0))[0];
-    if(nx){const nn={...nx,status:'tarefa'};logp(nn,'Liberada automaticamente após a conclusão de "'+n.nome+'"');await save('etapas',nn);await notify(nx.responsavelId,`Sua vez: tarefa "${nx.nome}" do projeto "${p?.nome}" foi liberada`,n.projetoId,nx.id)}
-    if(p)await notify(p.gestorId,`Tarefa "${n.nome}" concluída em "${p.nome}" por ${nm('membros',me())}`,n.projetoId,n.id);
+    if(nx){const nn={...nx,status:'tarefa'};logp(nn,'Liberada automaticamente após a conclusão de "'+n.nome+'"');await save('etapas',nn);await notify(nx.responsavelId,`Sua vez: tarefa "${nx.nome}" do projeto "${p?.nome}" foi liberada`,n.projetoId,nx.id,true)}
   }
 }
 async function newEtapa(pid,preset={}){
@@ -501,7 +506,7 @@ function vProjeto(id){
   const tabs=[['quadro','Quadro principal'],['kanban','Kanban'],['crono','Cronograma'],['metas','Metas ('+metasOf(p).length+')'],['geral','Visão geral'],['arquivos','Arquivos ('+nFiles+')'],['sala','Sala de reunião']];
   const view={quadro:vBoard,kanban:vKanban,crono:vCrono,metas:vMetas,geral:vGeral,arquivos:vArquivos,sala:vSala}[U.ptab]||vBoard;
   return `<div class="ph"><span class="dot" style="background:${esc(e?.cor||'#999')}"></span><span class="small">${esc(e?.nome||'—')}</span></div>
-  <div class="ph" style="margin-top:4px"><h1 style="flex:1">${esc(p.nome)}</h1><span class="tag" style="background:${l?'#e2445c':ST[p.status]?.c}">${l?'Atrasado':esc(ST[p.status]?.n)}</span><span class="tag" style="background:${PR[p.prioridade||'media'].c}">Prioridade ${PR[p.prioridade||'media'].n.toLowerCase()}</span><button class="btn sec" data-act="editProj">${IC.edit} Editar projeto</button></div>
+  <div class="ph" style="margin-top:4px"><h1 style="flex:1">${esc(p.nome)}</h1><span class="tag" style="background:${l?'#e2445c':ST[p.status]?.c}">${l?'Atrasado':esc(ST[p.status]?.n)}</span><span class="tag" style="background:${PR[p.prioridade||'media'].c}">Prioridade ${PR[p.prioridade||'media'].n.toLowerCase()}</span><button class="btn sec" data-rel="projeto:${esc(p.id)}">Relatório</button><button class="btn sec" data-act="editProj">${IC.edit} Editar projeto</button></div>
   <div class="meta"><span class="who" style="padding:0;width:auto">${av(p.gestorId)}<span>Gestor <b>${esc(nm('membros',p.gestorId))}</b></span></span><span>Prazo <b>${fmt(p.inicio)} – ${fmt(p.fim)}</b></span><span>Orçamento <b>${money(p.orcamento)}</b> · tarefas ${money(E.reduce((s,x)=>s+(+x.orcamento||0),0))}</span><span style="display:inline-flex;align-items:center;gap:8px">Progresso <b>${pr}%</b><span class="prog" style="width:110px;display:inline-block"><b style="width:${pr}%"></b><i style="left:${t}%"></i></span></span><span>Última atualização <b>${ago(u.t)}</b>${u.w?' por '+esc(nm('membros',u.w)):''}</span></div>
   <div class="vtabs">${tabs.map(([k,lb])=>`<button data-tab="${k}" class="${U.ptab===k?'on':''}">${lb}</button>`).join('')}</div>${view(p,E)}`;
 }
@@ -581,12 +586,12 @@ function vArquivos(p,E){
 }
 function uploadBox(target){
   if(!assets)return `<div class="drop">O envio de arquivos fica disponível quando o sistema é aberto pelo link, com sua conta e permissão de Contribuidor ou Editor.</div>`;
-  if(!me())return `<div class="drop">Escolha quem você é no ícone de perfil para enviar arquivos no seu nome.</div>`;
+
   return `<label class="drop" data-dropt="${esc(target)}">${IC.up}<div><b>Arraste arquivos aqui</b> ou clique para escolher</div><div class="small">Enviado por ${esc(nm('membros',me()))} · ${esc(nm('setores',by('membros',me())?.setorId))}</div><input type="file" multiple hidden data-up="${esc(target)}"></label><label class="tb" style="border:1px solid var(--line);margin-bottom:8px">Compartilhar com:<select id="vis"><option value="equipe">toda a equipe do projeto</option><option value="restrito">só o gestor e o responsável</option></select></label>`;
 }
 function vSala(p){
-  const u=me();
-  return `<div class="card chat"><div class="msgs" id="msgs">${msgsHTML()}</div><form id="chatF"><input id="chatI" placeholder="${u?'Escreva uma mensagem para a equipe…':'Escolha seu nome no ícone de perfil para participar'}" ${u?'':'disabled'} maxlength="2000"><button class="btn" ${u?'':'disabled'}>Enviar</button></form></div>`;
+  const R=p.reunioes||[],ativa=gravacao&&gravacao.pid===p.id;
+  return `<div class="g2"><div class="card"><h2>Convidar para a reunião</h2><div class="form" style="margin-top:8px"><label>Data<input type="date" id="rData"></label><label>Horário<input type="time" id="rHora"></label><label class="full">E-mails dos convidados (separados por vírgula)<textarea id="rEmails" placeholder="ana@empresa.com, bruno@empresa.com"></textarea></label><div class="full tools"><button class="btn" id="rConvidar">Criar convite</button></div></div><p class="small">O envio dos e-mails depende da configuração do servidor. O convite fica registrado aqui.</p><h2 style="margin-top:14px">Reuniões</h2>${R.map(r=>`<div class="feed"><div style="flex:1"><b>${esc(fmtDT(r.quando))}</b><small>${esc(r.emails)}</small></div><span class="badge">${r.status==='encerrada'?'Encerrada':'Marcada'}</span></div>`).join('')||'<p class="small">Nenhuma reunião marcada.</p>'}</div><div class="card chat"><h2>Sala de reunião</h2><div class="tools" style="margin-top:8px"><button class="btn ok" id="rAbrir" ${gravacao?'disabled':''}>Abrir sala e gravar</button><button class="btn sec" id="rSair" ${ativa?'':'disabled'}>Encerrar e salvar gravação</button><span class="small">${ativa?'Gravando: a fala de cada pessoa sai com o nome dela.':'Sala fechada.'}</span></div><div class="msgs" id="msgs">${msgsHTML()}</div><form id="chatF"><input id="chatI" placeholder="Escreva uma mensagem para a equipe…" maxlength="2000"><button class="btn">Enviar</button></form></div></div>`;
 }
 const msgsHTML=()=>msgs.map(m=>`<div class="msg ${m.autorId===me()?'me':''}">${av(m.autorId)}<div class="bb"><small>${esc(nm('membros',m.autorId))} · ${new Date(m.t).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</small>${esc(m.texto)}</div></div>`).join('')||'<p class="empty">Sala aberta. Registre aqui as discussões do projeto; tudo fica guardado no servidor.</p>';
 function syncMsgs(pid){
@@ -604,28 +609,86 @@ function drawDrawer(){
   const files=(e.anexos||[]).filter(a=>canSee(p,a)).map(a=>({a}));
   const tabs=[['upd','Atualizações ('+(e.updates||[]).length+')'],['arq','Arquivos ('+files.length+')'],['log','Atividade']];
   let body='';
-  if(U.dtab==='upd')body=`<textarea class="ta" id="updT" placeholder="${me()?'Escreva uma atualização e marque o andamento…':'Escolha seu nome no ícone de perfil para escrever'}" ${me()?'':'disabled'}></textarea><div class="tools" style="margin-top:8px"><span style="flex:1"></span><button class="btn" id="updB" ${me()?'':'disabled'}>Publicar</button></div>${(e.updates||[]).map(x=>`<div class="upd"><div class="h">${av(x.by)}<b>${esc(nm('membros',x.by))}</b> · ${ago(x.t)}</div><div style="white-space:pre-wrap">${esc(x.txt)}</div></div>`).join('')||'<p class="small">Nenhuma atualização ainda.</p>'}`;
+  if(U.dtab==='upd')body=`<textarea class="ta" id="updT" placeholder="Escreva uma atualização e marque o andamento…"></textarea><div class="ph" style="margin-top:8px;gap:10px"><span class="small">Andamento</span><input type="range" min="0" max="100" step="5" value="${e.status==='concluido'?100:+e.progresso||0}" id="updP" class="keep" style="flex:1"><b id="updPV">${e.status==='concluido'?100:+e.progresso||0}%</b></div><div class="tools" style="margin-top:8px"><span style="flex:1"></span><button class="btn sec" id="updN">+ Adicionar atualização</button><button class="btn sec" id="updV">Voltar</button><button class="btn" id="updB">Publicar</button></div>${(e.updates||[]).map(x=>`<div class="upd"><div class="h">${av(x.by)}<b>${esc(nm('membros',x.by))}</b> · ${ago(x.t)}${x.editadoEm?' · editado':''}${x.by===me()&&U.editUpd!==x.t?` <button class="btn sec sm" data-upd-edit="${x.t}">Editar</button>`:''}${p?.gestorId===me()?` <button class="btn sec sm" data-upd-del="${x.t}">Excluir</button>`:''}</div>${U.editUpd===x.t?`<textarea class="ta" id="updEd">${esc(x.txt)}</textarea><div class="tools" style="margin-top:6px"><span style="flex:1"></span><button class="btn sec sm" data-upd-cancel>Cancelar</button><button class="btn sm" data-upd-save="${x.t}">Salvar</button></div>`:`<div style="white-space:pre-wrap">${esc(x.txt)}</div>`}</div>`).join('')||'<p class="small">Nenhuma atualização ainda.</p>'}`;
   if(U.dtab==='arq'){const bySec={};files.forEach(x=>(bySec[x.a.setorId||'']=bySec[x.a.setorId||'']||[]).push(x));body=uploadBox('e:'+e.id)+Object.entries(bySec).map(([s,xs])=>`<h2 style="margin-top:14px;font-size:15px">${esc(s?nm('setores',s):'Sem setor')}</h2>${fileRows(xs.sort((a,b)=>b.a.t-a.a.t),p,a=>a.autorId===me()||p?.gestorId===me())}`).join('')||'<p class="small">Nenhum arquivo nesta tarefa.</p>'}
   if(U.dtab==='log')body=(e.log||[]).map(l=>`<div class="feed">${av(l.by)}<div>${esc(l.txt)}<small>${esc(nm('membros',l.by))} · ${new Date(l.t).toLocaleString('pt-BR')}</small></div></div>`).join('')||'<p class="small">Sem registros.</p>';
-  d.innerHTML=`<div class="ov" data-close></div><aside class="drawer" role="dialog" aria-label="Tarefa"><div class="dhd"><div class="ph"><span class="small" style="flex:1">${esc(p?.nome||'')}</span><button class="ib" data-close aria-label="Fechar">${IC.x}</button></div><input class="title" id="dName" value="${esc(e.nome)}" aria-label="Nome da tarefa">
-  <div class="dprops"><span>Status</span><div class="cellbox"><button class="cell" style="background:${st.c}" data-dpick="status">${st.n}</button></div><span>Prioridade</span><div class="cellbox"><button class="cell" style="background:${pr.c}" data-dpick="prio">${pr.n}</button></div><span>Responsável</span><button class="who" style="padding:0" data-dpick="resp">${av(e.responsavelId)}<span style="color:var(--ink)">${esc(nm('membros',e.responsavelId))}</span></button><span>Setor</span><button class="who" style="padding:0;color:var(--ink)" data-dpick="setor">${esc(e.setorId?nm('setores',e.setorId):'Definir setor')}</button><span>Cronograma</span><button class="pill ${e.status==='concluido'?'done':''}" style="justify-self:start;background:${isLate(e)?'#e2445c':'#333'}" data-dpick="crono"><b style="width:${e.status==='concluido'?100:timePct(e)}%"></b><span>${fmt(e.inicio)} – ${fmt(e.fim)}</span></button><span>Progresso</span><div class="ph"><input type="range" min="0" max="100" step="5" value="${e.status==='concluido'?100:+e.progresso||0}" id="dProg" class="keep" style="flex:1"><b id="dProgV">${e.status==='concluido'?100:+e.progresso||0}%</b></div><span>Orçamento</span><input class="cin" style="text-align:left;border:1px solid var(--line);border-radius:6px" type="number" min="0" id="dOrc" value="${+e.orcamento||''}" placeholder="R$ 0"><span>Notas</span><input class="cin" style="text-align:left;border:1px solid var(--line);border-radius:6px" id="dNotas" value="${esc(e.notas)}" placeholder="—"><span>Última atualização</span><span class="who" style="padding:0">${av(e.atualizadoPor)}<span>${ago(e.atualizadoEm)}${e.atualizadoPor?' · '+esc(nm('membros',e.atualizadoPor)):''}</span></span></div>
+  d.innerHTML=`<div class="ov" data-close></div><aside class="drawer" role="dialog" aria-label="Tarefa"><div class="dhd"><div class="ph"><span class="small" style="flex:1">${esc(p?.nome||'')}</span><button class="btn sec sm" data-rel="tarefa:${esc(e.id)}">Relatório</button><button class="ib" data-close aria-label="Fechar">${IC.x}</button></div><input class="title" id="dName" value="${esc(e.nome)}" aria-label="Nome da tarefa">
+  <div class="vtabs drawtabs">${tabs.map(([k,l])=>`<button data-dtab="${k}" class="${U.dtab===k?'on':''}">${l}</button>`).join('')}</div>
+  </div><div class="dbody">
+  <div class="dprops"><span>Status</span><div class="cellbox"><button class="cell" style="background:${st.c}" data-dpick="status">${st.n}</button></div><span>Prioridade</span><div class="cellbox"><button class="cell" style="background:${pr.c}" data-dpick="prio">${pr.n}</button></div><span>Setor</span><div class="ph"><button class="who" style="padding:0;color:var(--ink)" data-dpick="setor">${esc(e.setorId?nm('setores',e.setorId):'Definir setor')}</button></div><span>Responsável</span><button class="who" style="padding:0" data-dpick="resp">${av(e.responsavelId)}<span style="color:var(--ink)">${esc(nm('membros',e.responsavelId))}</span></button><span>Integrantes</span><div class="ph" style="flex-wrap:wrap;gap:6px">${(e.colab||[]).map(id=>`<span class="chip">${av(id)} ${esc(nm('membros',id))} <button class="ib" data-colab-del="${esc(id)}" title="Remover">${IC.x}</button></span>`).join('')||'<span class="small">Somente o responsável</span>'}<button class="btn sec sm" data-colab-add>+ Adicionar integrante</button></div><span>Cronograma</span><button class="pill ${e.status==='concluido'?'done':''}" style="justify-self:start;background:${isLate(e)?'#e2445c':'#333'}" data-dpick="crono"><b style="width:${e.status==='concluido'?100:timePct(e)}%"></b><span>${fmt(e.inicio)} – ${fmt(e.fim)}</span></button><span>Progresso</span><div class="ph"><input type="range" min="0" max="100" step="5" value="${e.status==='concluido'?100:+e.progresso||0}" id="dProg" class="keep" style="flex:1"><b id="dProgV">${e.status==='concluido'?100:+e.progresso||0}%</b></div><span>Orçamento</span><input class="cin" style="text-align:left;border:1px solid var(--line);border-radius:6px" type="number" min="0" id="dOrc" value="${+e.orcamento||''}" placeholder="R$ 0"><span>Notas</span><input class="cin" style="text-align:left;border:1px solid var(--line);border-radius:6px" id="dNotas" value="${esc(e.notas)}" placeholder="—"><span>Última atualização</span><span class="who" style="padding:0">${av(e.atualizadoPor)}<span>${ago(e.atualizadoEm)}${e.atualizadoPor?' · '+esc(nm('membros',e.atualizadoPor)):''}</span></span></div>
   <div class="tools">${e.status!=='concluido'?`<button class="btn ok" id="dDone">${IC.chk} Concluir e anexar entrega</button>`:'<span class="tag" style="background:#00c875">Concluída em '+fmt(e.concluidoEm)+'</span>'}<span style="flex:1"></span><button class="btn sec sm" id="dDel">Remover tarefa</button></div>
-  <div class="vtabs" style="margin:6px 0 0">${tabs.map(([k,l])=>`<button data-dtab="${k}" class="${U.dtab===k?'on':''}">${l}</button>`).join('')}</div></div><div class="dbody">${body}</div></aside>`;
+</div>${body}</div></aside>`;
 }
 
+let gravacao=null;
+function fmtDT(s){const[d,h]=String(s||'').split('T');return fmt(d)+(h?' às '+h:'')}
+function abrirRelatorio(tipo,id){
+  const itens=[['dados','Dados do projeto'],['integrantes','Integrantes e funções'],['atividades','Atividades e atualizações'],['anexos','Anexos (nome, tipo e ícone)'],['cronograma','Cronograma'],['metas','Metas'],['sala','Sala de reunião (falas e reuniões)']];
+  $('#modal').innerHTML=`<div class="modal"><div class="box"><div class="ph"><h2 style="margin:0;flex:1">Gerar relatório</h2><button class="ib" data-rx>${IC.x}</button></div><p class="small">${tipo==='tarefa'?'Relatório desta tarefa.':'Relatório do projeto inteiro.'} Escolha os itens, ou use o geral e completo.</p><div class="tools"><button class="btn sec sm" data-rp="geral">Geral e completo</button><button class="btn sec sm" data-rp="parcial">Parcial (escolher itens)</button></div><div class="checks" style="margin-top:10px">${itens.map(([k,l])=>`<label><input type="checkbox" name="rel" value="${k}" checked>${l}</label>`).join('')}</div><div class="tools" style="margin-top:18px"><span style="flex:1"></span><button class="btn" id="rGo">Abrir para imprimir e salvar em PDF</button></div></div></div>`;
+  const fechar=()=>$('#modal').innerHTML='';
+  document.querySelectorAll('[data-rx]').forEach(b=>b.onclick=fechar);
+  document.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>{const todos=b.dataset.rp==='geral';document.querySelectorAll('input[name=rel]').forEach(c=>c.checked=todos)});
+  $('#rGo').onclick=()=>{const sel=[...document.querySelectorAll('input[name=rel]:checked')].map(c=>c.value);if(!sel.length){toast('Escolha pelo menos um item');return}fechar();gerarRelatorio(tipo,id,sel)};
+}
+function gerarRelatorio(tipo,id,sel){
+  const tarefa=tipo==='tarefa'?by('etapas',id):null,pj=tarefa?projOf(tarefa):by('projetos',id);
+  if(!pj){toast('Projeto não encontrado');return}
+  const E=tarefa?[tarefa]:etapasOf(pj.id),inc=k=>sel.includes(k);
+  const ids=[...new Set([pj.gestorId,...(tarefa?[]:(pj.equipe||[])),...E.flatMap(e=>[e.responsavelId,...(e.colab||[])])].filter(Boolean))];
+  const papeis=mid=>[...new Set([pj.gestorId===mid&&'Gestor',E.some(e=>e.responsavelId===mid)&&'Responsável',E.some(e=>(e.colab||[]).includes(mid))&&'Integrante',(pj.equipe||[]).includes(mid)&&'Equipe'].filter(Boolean))].join(', ')||'—';
+  const linha=(...c)=>`<tr>${c.map(x=>`<td>${x}</td>`).join('')}</tr>`;
+  const tabela=(head,rows)=>`<table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${head.length}">—</td></tr>`}</tbody></table>`;
+  let h=`<h1>${esc(tarefa?'Relatório da tarefa: '+tarefa.nome:'Relatório do projeto: '+pj.nome)}</h1><p class="small">Gerado em ${esc(new Date().toLocaleString('pt-BR'))} por ${esc(nm('membros',me()))}</p>`;
+  if(inc('dados'))h+=`<h2>Dados do projeto</h2>${tabela(['Campo','Valor'],[['Empresa',nm('empresas',pj.empresaId)],['Gestor',nm('membros',pj.gestorId)],['Início',fmt(pj.inicio)],['Prazo final',fmt(pj.fim)],['Situação',ST[pj.status]?.n],['Prioridade',PR[pj.prioridade||'media'].n],['Orçamento',money(pj.orcamento)],['Descrição',pj.descricao],['Notas',pj.notas]].map(r=>linha(esc(r[0]),esc(r[1]))).join(''))}`;
+  if(inc('integrantes'))h+=`<h2>Integrantes e funções</h2>${tabela(['Nome','Função','Setor','Papel no projeto'],ids.map(mid=>{const m=by('membros',mid);return linha(esc(nm('membros',mid)),esc(m?.funcao||'—'),esc(nm('setores',m?.setorId)),esc(papeis(mid)))}).join(''))}`;
+  if(inc('atividades'))h+=E.map(e=>`<h2>Tarefa: ${esc(e.nome)}</h2><p class="small">Responsável: ${esc(nm('membros',e.responsavelId))} · Integrantes: ${esc((e.colab||[]).map(x=>nm('membros',x)).join(', ')||'—')} · Setor: ${esc(nm('setores',e.setorId))} · Situação: ${esc(ST[e.status]?.n||'')} · Prazo: ${esc(fmt(e.fim))} · Andamento: ${+e.progresso||0}%</p><h3>Atualizações</h3>${tabela(['Data','Autor','Andamento','Atualização'],(e.updates||[]).map(u=>linha(esc(new Date(u.t).toLocaleString('pt-BR')),esc(nm('membros',u.by)),(+u.progresso||0)+'%',esc(u.txt)+(u.editadoEm?' (editada)':''))).join(''))}<h3>Registro de atividades</h3>${tabela(['Data','Quem','Ação'],(e.log||[]).map(l=>linha(esc(new Date(l.t).toLocaleString('pt-BR')),esc(nm('membros',l.by)),esc(l.txt))).join(''))}`).join('');
+  if(inc('anexos')){const arq=[...(pj.anexos||[]),...E.flatMap(e=>e.anexos||[])];h+=`<h2>Anexos</h2>${tabela(['Ícone','Nome','Tipo'],arq.map(a=>linha(`<span class="ico">${esc(fext(a.nome))}</span>`,esc(a.nome),esc(fext(a.nome)))).join(''))}`}
+  if(inc('cronograma'))h+=`<h2>Cronograma</h2>${tabela(['Tarefa','Início','Fim','Situação','Andamento'],E.map(e=>linha(esc(e.nome),esc(fmt(e.inicio)),esc(fmt(e.fim)),esc(ST[e.status]?.n||''),(+e.progresso||0)+'%')).join(''))}`;
+  if(inc('metas')&&!tarefa)h+=`<h2>Metas</h2>${tabela(['Meta','Responsável','Prazo','Situação','Evolução'],metasOf(pj).map(m=>linha(esc(m.texto),esc(nm('membros',m.responsavelId)),esc(fmt(m.prazo)),esc(ST[m.status]?.n||''),(+m.progresso||0)+'%')).join(''))}`;
+  if(inc('sala'))h+=`<h2>Sala de reunião</h2><h3>Reuniões</h3>${tabela(['Data e hora','Convidados','Situação'],(pj.reunioes||[]).map(r=>linha(esc(fmtDT(r.quando)),esc(r.emails),esc(r.status==='encerrada'?'Encerrada':'Marcada'))).join(''))}<h3>Falas registradas</h3>${tabela(['Data','Nome','Registro'],(msgPid===pj.id?msgs:[]).map(m=>linha(esc(new Date(m.t).toLocaleString('pt-BR')),esc(nm('membros',m.autorId)),esc(m.texto))).join(''))}<p class="small">As gravações de áudio ficam nos arquivos do projeto.</p>`;
+  const css='body{font-family:Arial,sans-serif;color:#222;margin:24px}h1{font-size:20px}h2{font-size:16px;border-bottom:1px solid #ccc;padding-bottom:4px;margin-top:22px}h3{font-size:13px;margin:14px 0 4px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ccc;padding:5px;text-align:left;vertical-align:top}th{background:#f2f4f7}.ico{display:inline-block;background:#e6f0ff;color:#0073ea;font-weight:700;padding:2px 6px;border-radius:4px;font-size:10px}@media print{@page{margin:14mm}}';
+  const w=window.open('','_blank');if(!w){toast('O navegador bloqueou a janela. Permita pop-ups para gerar o PDF');return}
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(tarefa?tarefa.nome:pj.nome)}</title><style>${css}</style></head><body>${h}</body></html>`);
+  w.document.close();setTimeout(()=>w.print(),400);
+}
+async function iniciarSala(p){
+  if(gravacao){toast('A sala já está gravando');return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('Permita o uso do microfone para gravar a reunião');return}
+  const chunks=[],mr=new MediaRecorder(stream);mr.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data)};mr.start(1000);
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null;
+  if(SR){sr=new SR();sr.lang='pt-BR';sr.continuous=true;sr.interimResults=false;sr.onresult=ev=>{const t=[...ev.results].slice(ev.resultIndex).filter(r=>r.isFinal).map(r=>r[0].transcript).join(' ').trim();if(t)falar(p.id,t)};sr.onend=()=>{if(gravacao&&gravacao.sr===sr)try{sr.start()}catch(e){}};try{sr.start()}catch(e){}}
+  gravacao={pid:p.id,mr,chunks,stream,sr};
+  toast('Sala aberta. A fala e a gravação estão sendo registradas.');render();
+}
+function falar(pid,texto){const msg={autorId:me(),texto,t:Date.now(),tipo:'fala'};if(db)db.collection('salas/'+pid+'/msgs').add(msg);else msgs.push(msg)}
+async function encerrarSala(p){
+  const g=gravacao;if(!g)return;gravacao=null;
+  if(g.sr){g.sr.onend=null;try{g.sr.stop()}catch(e){}}
+  await new Promise(res=>{g.mr.onstop=res;g.mr.stop()});
+  g.stream.getTracks().forEach(t=>t.stop());
+  const blob=new Blob(g.chunks,{type:'audio/webm'}),nome=`gravacao-reuniao-${ymd(new Date())}-${String(nm('membros',me())).replace(/\s+/g,'-')}.webm`;
+  let anexos=p.anexos||[];
+  if(assets){try{const r=await assets.upload(new File([blob],nome,{type:'audio/webm'}));anexos=[...anexos,{nome,id:r.id,url:'/_blob/'+r.id,vis:'equipe',t:Date.now(),autorId:me(),setorId:'',tam:r.sizeBytes}]}catch(e){toast('Não foi possível guardar a gravação')}}
+  const reunioes=(p.reunioes||[]).map(r=>r.status!=='encerrada'?{...r,status:'encerrada',encerrada:Date.now()}:r);
+  await save('projetos',{...p,anexos,reunioes});
+  toast('Reunião encerrada. A gravação ficou nos arquivos do projeto.');
+}
 /* ================= picks ================= */
+function garantirSetorProj(p,setorId){if(p&&setorId&&!(p.setores||[]).includes(setorId))save('projetos',{...p,setores:[...(p.setores||[]),setorId]})}
+function setorForm(after){modal('Novo setor',`<label class="full">Nome do setor<input name="nome" required></label>`,async d=>{const id=uid();await save('setores',{id,nome:d.nome.trim()},false);after&&after(id);toast('Setor criado')})}
 function pickFor(kind,anchor,e,apply){
   if(kind==='status')pop(anchor,swatches(ST,SK),v=>apply({status:v},'Status alterado para '+ST[v].n));
   if(kind==='prio')pop(anchor,swatches(PR,PK),v=>apply({prioridade:v},'Prioridade alterada para '+PR[v].n));
-  if(kind==='resp')pop(anchor,peoplePop(e.responsavelId),v=>apply({responsavelId:v},'Responsável: '+nm('membros',v)));
-  if(kind==='setor')pop(anchor,setorPop(),v=>apply({setorId:v},'Setor: '+nm('setores',v)));
+  const pj=projOf(e);
+  if(kind==='resp')pop(anchor,peoplePop(e.responsavelId,e.setorId?{...pj,setores:[e.setorId]}:pj,'tarefa'),v=>{if(v==='__novo_membro')return membroForm(null,id=>{garantirSetorProj(pj,by('membros',id)?.setorId);apply({responsavelId:id},'Responsável: '+nm('membros',id))});apply({responsavelId:v},'Responsável: '+nm('membros',v))});
+  if(kind==='setor')pop(anchor,setorPop(pj,true),v=>{if(v==='__novo_setor')return setorForm(id=>{garantirSetorProj(pj,id);apply({setorId:id},'Setor: '+nm('setores',id))});apply({setorId:v},'Setor: '+nm('setores',v))});
   if(kind==='crono'){pop(anchor,`<label>Início<input type="date" id="cI" value="${esc(e.inicio)}"></label><label>Prazo final<input type="date" id="cF" value="${esc(e.fim)}"></label><button class="btn sm" id="cOk" style="width:100%;margin-top:6px">Aplicar</button>`);$('#cOk').onclick=()=>{const a=$('#cI').value,b=$('#cF').value;closePop();if(a&&b)apply({inicio:a,fim:b},'Cronograma: '+fmt(a)+' a '+fmt(b))}}
 }
 
 /* ================= uploads ================= */
 async function uploadFiles(files,target){
   if(!assets){toast('Envio indisponível nesta visualização');return}
-  if(!me()){toast('Escolha seu nome no ícone de perfil');return}
+
   const vis=$('#vis')?.value||'equipe',[kind,id]=target.split(':'),mm=by('membros',me()),out=[];
   for(const f of files){toast('Enviando '+f.name+'…');
     try{const r=await assets.upload(f);out.push({nome:f.name,id:r.id,url:'/_blob/'+r.id,vis,t:Date.now(),autorId:me(),setorId:mm?.setorId||'',tam:r.sizeBytes})}catch(e){toast('Falha no envio de '+f.name+': '+(e.code||e.message||e))}}
@@ -661,7 +724,7 @@ function bindAll(){
   on('#bSt','change',el=>{U.fst=el.value;render()});
   on('#fst','change',el=>{U.fst=el.value;render()});
   on('#bGrp','change',el=>{U.groupBy=el.value;U.closed.clear();render()});
-  on('#bPessoa','click',b=>pop(b,`<button class="opt" data-v="">Todas as pessoas</button>`+peoplePop(U.pessoa).replace(/^<button class="opt" data-v="">.*?<\/button>/,''),v=>{U.pessoa=v;render()}));
+  on('#bPessoa','click',b=>pop(b,`<button class="opt" data-v="">Todas as pessoas</button>`+peoplePop(U.pessoa,p,'equipe'),v=>{U.pessoa=v;render()}));
   // kanban drag
   on('[data-drag]','dragstart',(el,ev)=>{ev.dataTransfer.setData('text/plain',el.dataset.drag)});
   on('[data-drop]','dragover',(el,ev)=>{ev.preventDefault();el.classList.add('dragover')});
@@ -683,11 +746,25 @@ function bindAll(){
   const dp=$('#dProg');if(dp){dp.oninput=()=>$('#dProgV').textContent=dp.value+'%';dp.onchange=()=>{dp.blur();setEtapa(U.drawer,{progresso:+dp.value,...(+dp.value>0&&by('etapas',U.drawer).status==='planejamento'?{status:'tarefa'}:{})},'Progresso: '+dp.value+'%')}}
   const dO=$('#dOrc');if(dO)dO.onchange=()=>{dO.blur();setEtapa(U.drawer,{orcamento:+dO.value||0},'Orçamento: '+money(dO.value))};
   const dNt=$('#dNotas');if(dNt)dNt.onchange=()=>{dNt.blur();setEtapa(U.drawer,{notas:dNt.value},'Notas atualizadas')};
-  const ub=$('#updB');if(ub)ub.onclick=()=>{const t=$('#updT').value.trim();if(!t)return;const e=by('etapas',U.drawer);$('#updT').value='';$('#updT').blur();setEtapa(e.id,{updates:[{t:Date.now(),by:me(),txt:t},...(e.updates||[])].slice(0,200)},'Publicou uma atualização')};
+  const ub=$('#updB');if(ub)ub.onclick=()=>{const t=$('#updT').value.trim(),e=by('etapas',U.drawer),pg=+$('#updP').value;U.drawer=null;U.ptab='quadro';if(!t){render();return}const mudou=pg!==(+e.progresso||0);setEtapa(e.id,{...(mudou?{progresso:pg,...(pg>0&&e.status==='planejamento'?{status:'tarefa'}:{})}:{}),updates:[{t:Date.now(),by:me(),txt:t,progresso:pg},...(e.updates||[])].slice(0,200)},'Publicou uma atualização'+(mudou?' (andamento '+pg+'%)':''))};
+const un=$('#updN');if(un)un.onclick=async()=>{const t=$('#updT').value.trim();if(!t){toast('Escreva a atualização antes de adicionar');return}const e=by('etapas',U.drawer),pg=+$('#updP').value,mudou=pg!==(+e.progresso||0);$('#updT').value='';await setEtapa(e.id,{...(mudou?{progresso:pg,...(pg>0&&e.status==='planejamento'?{status:'tarefa'}:{})}:{}),updates:[{t:Date.now(),by:me(),txt:t,progresso:pg},...(e.updates||[])].slice(0,200)},'Publicou uma atualização'+(mudou?' (andamento '+pg+'%)':''));toast('Atualização adicionada')};
+const uv=$('#updV');if(uv)uv.onclick=()=>{U.drawer=null;U.ptab='quadro';render()};
+const upr=$('#updP');if(upr)upr.oninput=()=>$('#updPV').textContent=upr.value+'%';
   const dd=$('#dDone');if(dd)dd.onclick=()=>{const inp=document.createElement('input');inp.type='file';inp.multiple=true;
     const finish=async(fs)=>{const id=U.drawer;if(fs.length)await uploadFiles(fs,'e:'+id);await setEtapa(id,{status:'concluido'},'Concluiu a tarefa'+(fs.length?' com entrega anexada':''));toast('Tarefa concluída')};
     if(assets&&me()){inp.onchange=()=>finish([...inp.files]);inp.click();setTimeout(()=>{if(!inp.files.length&&!$('#dSkip')){const b=document.createElement('button');b.id='dSkip';b.className='btn sec sm';b.textContent='Concluir sem anexo';b.onclick=()=>finish([]);dd.after(b)}},400)}else finish([])};
   const dl=$('#dDel');if(dl)dl.onclick=()=>{if(dl.dataset.armed){const id=U.drawer;U.drawer=null;del('etapas',id);toast('Tarefa removida')}else{dl.dataset.armed=1;dl.textContent='Confirmar remoção'}};
+  on('[data-dnew]','click',b=>{const e=by('etapas',U.drawer),pj=projOf(e);if(b.dataset.dnew==='membro'){const fora=S.membros.filter(m=>m.id!==pj.gestorId&&!(pj.equipe||[]).includes(m.id));return pop(b,fora.length?fora.map(m=>`<button class="opt" data-v="${esc(m.id)}">${av(m.id)}<span>${esc(m.nome)}<br><span class="small">${esc(nm('setores',m.setorId))}</span></span></button>`).join(''):'<div class="small" style="padding:8px">Todos já estão no projeto.</div>',async v=>{const mSet=by('membros',v)?.setorId,sets=pj.setores||[];await save('projetos',{...pj,equipe:[...(pj.equipe||[]),v],setores:mSet&&!sets.includes(mSet)?[...sets,mSet]:sets});setEtapa(e.id,{responsavelId:v},'Responsável: '+nm('membros',v))})}const fora=S.setores.filter(s=>!(pj.setores||[]).includes(s.id));pop(b,fora.length?fora.map(s=>`<button class="opt" data-v="${esc(s.id)}">${esc(s.nome)}</button>`).join(''):'<div class="small" style="padding:8px">Todos os setores já estão no projeto.</div>',async v=>{await save('projetos',{...pj,setores:[...(pj.setores||[]),v]});setEtapa(e.id,{setorId:v},'Setor: '+nm('setores',v))})});
+  on('[data-colab-add]','click',b=>{const e=by('etapas',U.drawer);if(!e.setorId){toast('Escolha o setor da tarefa primeiro');return}const ids=e.colab||[],lst=S.membros.filter(m=>m.setorId===e.setorId&&m.id!==e.responsavelId&&!ids.includes(m.id));pop(b,lst.length?lst.map(m=>`<button class="opt" data-v="${esc(m.id)}">${av(m.id)}<span>${esc(m.nome)}</span></button>`).join(''):'<div class="small" style="padding:8px">Não há mais integrantes deste setor.</div>',async v=>{await setEtapa(e.id,{colab:[...ids,v]},'Integrante incluído: '+nm('membros',v));await notify(v,`Você foi incluído na tarefa "${e.nome}" do projeto "${projOf(e)?.nome}"`,e.projetoId,e.id,true)})});
+  on('[data-colab-del]','click',b=>{const e=by('etapas',U.drawer),id=b.dataset.colabDel;setEtapa(e.id,{colab:(e.colab||[]).filter(x=>x!==id)},'Integrante removido: '+nm('membros',id))});
+  on('[data-upd-edit]','click',b=>{U.editUpd=+b.dataset.updEdit;render()});
+  on('[data-upd-cancel]','click',()=>{U.editUpd=null;render()});
+  on('[data-upd-save]','click',b=>{const t=$('#updEd').value.trim();if(!t){toast('A atualização não pode ficar em branco');return}const e=by('etapas',U.drawer),id=+b.dataset.updSave;U.editUpd=null;setEtapa(e.id,{updates:(e.updates||[]).map(x=>x.t===id?{...x,txt:t,editadoEm:Date.now(),editadoPor:me()}:x)},'Editou atualização: "'+t.slice(0,300)+'"')});
+  on('[data-upd-del]','click',b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar';return}const e=by('etapas',U.drawer),id=+b.dataset.updDel;setEtapa(e.id,{updates:(e.updates||[]).filter(x=>x.t!==id)},'Excluiu uma atualização')});
+  on('[data-rel]','click',b=>{const[t,id]=b.dataset.rel.split(':');abrirRelatorio(t,id)});
+  const rc=$('#rConvidar');if(rc)rc.onclick=()=>{const d=$('#rData').value,h=$('#rHora').value,em=$('#rEmails').value.split(',').map(x=>x.trim()).filter(Boolean);if(!d||!h){toast('Escolha a data e o horário');return}if(!em.length){toast('Informe pelo menos um e-mail');return}save('projetos',{...p,reunioes:[...(p.reunioes||[]),{id:uid(),quando:d+'T'+h,emails:em.join(', '),status:'marcada'}]});toast('Convite criado')};
+  const ra=$('#rAbrir');if(ra)ra.onclick=()=>iniciarSala(p);
+  const rs=$('#rSair');if(rs)rs.onclick=()=>encerrarSala(p);
   // ações
   const act={seed,unseed:async()=>{const b=$('[data-act=unseed]');if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar: apagar todos os dados de exemplo';return}b.disabled=true;b.textContent='Apagando…';
       const pids=new Set(S.projetos.filter(isEx).map(p=>p.id));
@@ -751,14 +828,15 @@ function projForm(p){
   <label>Orçamento previsto (R$)<input type="number" name="orcamento" min="0" step="100" value="${+p.orcamento||''}"></label>
   <label class="full">Descritivo<textarea name="descricao">${esc(p.descricao)}</textarea></label>
   <div class="full"><span class="small">Setores participantes</span><div class="checks">${S.setores.map(s=>`<label><input type="checkbox" name="setores" value="${esc(s.id)}"${(p.setores||[]).includes(s.id)?' checked':''}>${esc(s.nome)}</label>`).join('')}</div></div>
-  <div class="full"><span class="small">Equipe participante</span><div class="checks">${S.membros.map(m=>`<label><input type="checkbox" name="equipe" value="${esc(m.id)}"${(p.equipe||[]).includes(m.id)?' checked':''}>${esc(m.nome)}</label>`).join('')}</div></div>
+  <div class="full"><span class="small">Equipe participante (aparece conforme os setores marcados)</span><div class="checks">${S.membros.map(m=>`<label data-setor="${esc(m.setorId||'')}"><input type="checkbox" name="equipe" value="${esc(m.id)}"${(p.equipe||[]).includes(m.id)?' checked':''}>${esc(m.nome)}</label>`).join('')}</div></div>
   <p class="full small" style="margin:0">As metas, com seus prazos, ficam na aba Metas do projeto.</p>`,
   async d=>{const isNew=!p.nome;await save('projetos',{...p,metas:metasOf(p),nome:d.nome,empresaId:d.empresaId,gestorId:d.gestorId,inicio:d.inicio,fim:d.fim,status:d.status,prioridade:d.prioridade,orcamento:+d.orcamento||0,descricao:d.descricao,setores:d._multi('setores'),equipe:d._multi('equipe'),criado:p.criado||Date.now()});
-    if(isNew){location.hash='p-'+p.id;for(const mid of d._multi('equipe'))if(mid!==me())await notify(mid,`Você foi incluído no projeto "${d.nome}"`,p.id,'')}toast('Projeto salvo')},
+    if(isNew){location.hash='p-'+p.id;await avisar(d._multi('equipe'),`Você foi incluído no projeto "${d.nome}"`,p.id,'')}else if(p.status!==d.status)await avisar([d.gestorId,...d._multi('equipe')],`Projeto "${d.nome}" mudou de situação: ${ST[p.status]?.n||'—'} → ${ST[d.status].n}`,p.id,'');toast('Projeto salvo')},
   p.nome?`<button type="button" class="btn sec" id="delP">Excluir projeto</button>`:'');
+  const sync=()=>{const sel=[...document.querySelectorAll('#mf [name=setores]:checked')].map(x=>x.value);document.querySelectorAll('#mf [name=equipe]').forEach(cb=>{const lb=cb.closest('label'),ok=sel.includes(lb.dataset.setor);lb.hidden=!ok;if(!ok)cb.checked=false})};document.querySelectorAll('#mf [name=setores]').forEach(c=>c.onchange=sync);sync();
   const b=$('#delP');if(b)b.onclick=async()=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar exclusão';return}await save('projetos',{...p,status:'excluido'});close();toast('Projeto marcado como excluído')};
 }
-function membroForm(m){
+function membroForm(m,after){
   m=m||{id:uid()};
   const close=modal(m.nome?'Editar pessoa':'Nova pessoa',`
   <label class="full">Nome<input name="nome" required value="${esc(m.nome)}"></label>
@@ -766,7 +844,7 @@ function membroForm(m){
   <label>Setor<select name="setorId">${opts('setores',m.setorId,'—')}</select></label>
   <label>E-mail<input type="email" name="email" value="${esc(m.email)}"></label>
   <label>Telefone (WhatsApp)<input type="tel" name="telefone" value="${esc(m.telefone)}" placeholder="(11) 90000-0000"></label>`,
-  async d=>{await save('membros',{...m,nome:d.nome,funcao:d.funcao,setorId:d.setorId,email:d.email,telefone:d.telefone},false);toast('Pessoa salva')},
+  async d=>{await save('membros',{...m,nome:d.nome,funcao:d.funcao,setorId:d.setorId,email:d.email,telefone:d.telefone},false);toast('Pessoa salva');after&&after(m.id)},
   m.nome?`<button type="button" class="btn sec" id="delM">Remover</button>`:'');
   const b=$('#delM');if(b)b.onclick=async()=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar';return}await del('membros',m.id);close()};
 }
