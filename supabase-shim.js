@@ -1,0 +1,166 @@
+/* Camada de ligação: mantém a API window.claude.use('db'|'assets'|'user') que o sistema usa,
+   mas grava no Supabase e exige login por e-mail (link mágico). */
+(function () {
+  const SUPABASE_URL = 'https://ieankkptijpxdqzhpiyt.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_IFMM1sEEjDYgzRgHnldAxA_6Vv7Frcx';
+  const TABLES = ['empresas', 'setores', 'membros', 'projetos', 'etapas', 'notificacoes'];
+
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+
+  /* ---------- tela de login ---------- */
+  function loginScreen() {
+    return new Promise((resolve) => {
+      const wrap = document.createElement('div');
+      wrap.id = 'login-gate';
+      wrap.style.cssText = 'position:fixed;inset:0;z-index:999;display:grid;place-items:center;background:var(--bg,#f6f7fb);font:15px Figtree,system-ui,sans-serif;padding:16px';
+      wrap.innerHTML = `
+        <form id="lg-form" style="background:var(--panel,#fff);color:var(--ink,#323338);border-radius:12px;padding:26px;width:min(380px,100%);box-shadow:0 8px 28px #0002">
+          <div style="font-weight:700;font-size:18px;margin-bottom:6px">Central de Projetos</div>
+          <div style="font-size:14px;color:#676879;margin-bottom:16px">Entre com o seu e-mail. Enviaremos um link de acesso, sem senha.</div>
+          <input id="lg-mail" type="email" required placeholder="seu@email.com" style="width:100%;height:40px;border:1px solid #d0d4e4;border-radius:6px;padding:0 10px;font:inherit">
+          <button id="lg-btn" style="margin-top:12px;width:100%;height:40px;border:0;border-radius:6px;background:#0073ea;color:#fff;font:inherit;font-weight:600;cursor:pointer">Receber link de acesso</button>
+          <div id="lg-msg" style="margin-top:12px;font-size:14px;color:#676879"></div>
+        </form>`;
+      document.body.appendChild(wrap);
+      document.getElementById('lg-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('lg-btn');
+        const msg = document.getElementById('lg-msg');
+        btn.disabled = true;
+        const { error } = await sb.auth.signInWithOtp({
+          email: document.getElementById('lg-mail').value.trim(),
+          options: { emailRedirectTo: location.origin + location.pathname }
+        });
+        btn.disabled = false;
+        msg.textContent = error ? 'Não foi possível enviar: ' + error.message : 'Pronto! Abra o link que chegou no seu e-mail.';
+      };
+      sb.auth.onAuthStateChange((_ev, session) => {
+        if (session) { wrap.remove(); resolve(session); }
+      });
+    });
+  }
+
+  let sessionP = null;
+  function ensureSession() {
+    if (!sessionP) {
+      sessionP = sb.auth.getSession().then(async ({ data }) => {
+        if (data.session) return data.session;
+        return loginScreen();
+      });
+    }
+    return sessionP;
+  }
+
+  /* ---------- banco: API parecida com a do Claude ---------- */
+  const listeners = {}; // tabela -> Set(fn)
+  let channel = null;
+  function ensureRealtime() {
+    if (channel) return;
+    channel = sb.channel('gp-realtime');
+    TABLES.concat(['mensagens']).forEach((t) => {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => {
+        (listeners[t] || new Set()).forEach((fn) => fn());
+      });
+    });
+    channel.subscribe();
+  }
+
+  function listen(table, filter, cb, onErr) {
+    ensureRealtime();
+    const run = async () => {
+      try {
+        let docs;
+        if (table === 'mensagens') {
+          const { data, error } = await sb.from('mensagens').select('id,data').eq('projeto_id', filter);
+          if (error) throw error;
+          docs = data.map((r) => r.data).sort((a, b) => (a.t || 0) - (b.t || 0));
+          docs = docs.map((d, i) => ({ id: d.id || String(i), data: () => d }));
+        } else {
+          const { data, error } = await sb.from(table).select('id,data');
+          if (error) throw error;
+          docs = data.map((r) => ({ id: r.id, data: () => r.data }));
+        }
+        cb({ docs, metadata: { fromCache: false } });
+      } catch (e) {
+        if (onErr) onErr(e);
+      }
+    };
+    (listeners[table] = listeners[table] || new Set()).add(run);
+    run();
+    return () => listeners[table].delete(run);
+  }
+
+  function collection(path) {
+    const m = path.match(/^salas\/([^/]+)\/msgs$/);
+    if (m) {
+      const pid = m[1];
+      const q = {
+        _t: 'asc',
+        _lim: 500,
+        orderBy(_f, dir) { q._t = dir || 'asc'; return q; },
+        limit(n) { q._lim = n; return q; },
+        onSnapshot(next, err) {
+          return listen('mensagens', pid, (snap) => {
+            let docs = snap.docs;
+            if (q._t === 'desc') docs = docs.slice().reverse();
+            next({ docs: docs.slice(0, q._lim), metadata: snap.metadata });
+          }, err);
+        },
+        async add(obj) {
+          const id = crypto.randomUUID();
+          const row = { id, projeto_id: pid, data: { ...obj, id } };
+          const { error } = await sb.from('mensagens').insert(row);
+          if (error) throw error;
+          return { id };
+        }
+      };
+      return q;
+    }
+    if (!TABLES.includes(path)) throw new Error('Coleção desconhecida: ' + path);
+    return {
+      onSnapshot(next, err) { return listen(path, null, next, err); },
+      doc(id) {
+        return {
+          async set(obj) {
+            const { error } = await sb.from(path).upsert({ id, data: obj, updated_at: new Date().toISOString() });
+            if (error) throw error;
+          },
+          async delete() {
+            const { error } = await sb.from(path).delete().eq('id', id);
+            if (error) throw error;
+          }
+        };
+      }
+    };
+  }
+
+  /* ---------- arquivos: bucket público "anexos" (links aleatórios) ---------- */
+  const assets = {
+    async upload(file) {
+      const id = crypto.randomUUID().replace(/-/g, '');
+      const { error } = await sb.storage.from('anexos').upload(id, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+      if (error) throw error;
+      return { id, sizeBytes: file.size };
+    }
+  };
+
+  const db = { collection };
+  const user = {
+    async me() {
+      const session = await ensureSession();
+      return { id: session.user.id, email: session.user.email, canEdit: true, isOwner: false };
+    }
+  };
+
+  window.claude = {
+    async use(name) {
+      await ensureSession();
+      if (name === 'db') return db;
+      if (name === 'assets') return assets;
+      if (name === 'user') return user;
+      return null;
+    }
+  };
+})();
