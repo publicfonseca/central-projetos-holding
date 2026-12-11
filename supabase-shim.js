@@ -5,9 +5,11 @@
   const SUPABASE_KEY = 'sb_publishable_l95T8yCGNbfCU3ao-8XaHg_FWgdo7Q7';
   const TABLES = ['empresas', 'setores', 'membros', 'projetos', 'etapas', 'notificacoes'];
 
+  let tokenAtual = null;
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
+  sb.auth.onAuthStateChange((_ev, session) => { tokenAtual = session ? session.access_token : null; });
 
   /* ---------- tela de login ---------- */
   function loginScreen() {
@@ -199,6 +201,14 @@
 
   /* ---------- atividade: entradas e saídas ---------- */
   const atividade = {
+    registrarSaidaAoFechar(membroId) {
+      if (!membroId || !tokenAtual) return;
+      fetch(SUPABASE_URL + '/rest/v1/atividade', {
+        method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + tokenAtual, Prefer: 'return=minimal' },
+        body: JSON.stringify({ id: crypto.randomUUID(), membro_id: membroId, tipo: 'saida' })
+      }).catch(() => {});
+    },
     async registrar(membroId, tipo) {
       await ensureSession();
       const { error } = await sb.from('atividade').insert({ id: crypto.randomUUID(), membro_id: membroId, tipo });

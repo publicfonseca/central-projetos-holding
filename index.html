@@ -382,13 +382,15 @@ async function del(col,id){
   render();
 }
 function persist(){try{localStorage.setItem('gp-local',JSON.stringify(S))}catch(e){}}
-let CFG=null,cfgApi=null,ONLINE=new Set(),presOK=false,ATIV=null,ATIV_CARREGANDO=false;
+let CFG=null,cfgApi=null,ONLINE=new Set(),presOK=false,ATIV=null,ATIV_CARREGANDO=false,IDENT=null,ATIVI=null,SAIU=false;
+window.addEventListener('pagehide',()=>{if(!SAIU&&ATIVI&&IDENT)ATIVI.registrarSaidaAoFechar(IDENT)});
 async function iniciarPresenca(){
   const id=me();if(!id||presOK||mode!=='servidor')return;presOK=true;
   try{
     const pr=await window.claude?.use?.('presence');pr.start(id,ids=>{ONLINE=new Set(ids);render()});
     const at=await window.claude?.use?.('atividade');
-    if(!sessionStorage.getItem('entrada-'+id)){await at.registrar(id,'entrada');sessionStorage.setItem('entrada-'+id,'1')}
+    IDENT=id;ATIVI=at;
+    await at.registrar(id,'entrada');
   }catch(e){console.warn(e)}
 }
 const ponto=id=>`<span title="${ONLINE.has(id)?'Conectado agora':'Desconectado'}" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${ONLINE.has(id)?'#00c875':'#e2445c'};margin-right:8px;flex:none"></span>`;
@@ -911,7 +913,7 @@ function vAdmin(){
 }
 const setPessoa=v=>{setMe(v);conta.linked=true;const m=by('membros',v);if(m&&conta.id&&!m.contaId&&!S.membros.some(x=>x.contaId===conta.id))save('membros',{...m,contaId:conta.id},false);render();toast('Perfil: '+nm('membros',v))};
 const meusProjetos=()=>{const u=me();return u?S.projetos.filter(p=>p.status!=='excluido'&&(p.gestorId===u||(p.equipe||[]).includes(u)||etapasOf(p.id).some(e=>e.responsavelId===u||(e.colab||[]).includes(u)))):[]};
-async function sair(){if(!confirm('Sair do sistema neste navegador?'))return;const quem=me();try{localStorage.removeItem('perfil')}catch(e){}perfilMem='';try{const us=await window.claude?.use?.('user');await us?.signOut?.(quem)}catch(e){}location.hash='';location.reload()}
+async function sair(){if(!confirm('Sair do sistema neste navegador?'))return;SAIU=true;const quem=me();try{localStorage.removeItem('perfil')}catch(e){}perfilMem='';try{const us=await window.claude?.use?.('user');await us?.signOut?.(quem)}catch(e){}location.hash='';location.reload()}
 function vPerfil(){
   const m=by('membros',me());
   const escolha=`<label>Quem sou eu neste sistema<select id="pWho"><option value="">Escolha seu nome…</option>${S.membros.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(x=>`<option value="${esc(x.id)}"${x.id===me()?' selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>`;
