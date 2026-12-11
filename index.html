@@ -181,7 +181,7 @@ input[type=date].cin{font-size:13px}
 /* drawer */
 html:has(.drawer),body:has(.drawer){overflow:hidden}
 .ov{position:fixed;inset:0;background:#0005;z-index:70}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(760px,100%);background:var(--panel);z-index:71;overflow-y:auto;box-shadow:-10px 0 40px #0003}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(760px,100%);background:var(--panel);z-index:71;overflow-y:auto;padding-bottom:96px;box-shadow:-10px 0 40px #0003}
 .dhd{position:sticky;top:0;z-index:3;background:var(--panel);padding:16px 20px 0}
 .dhd input.title{font-size:22px;font-weight:700;border:1px solid transparent;border-radius:6px;padding:4px 6px;width:100%;background:none}
 .dhd input.title:hover{border-color:var(--line)}
@@ -201,8 +201,9 @@ textarea.ta{width:100%;min-height:80px;border:1px solid var(--line);border-radiu
 .ficon{width:34px;height:34px;border-radius:6px;background:var(--sel);color:var(--pri);display:grid;place-items:center;flex:none;font-size:10px;font-weight:700}
 .badge{font-size:11px;border-radius:4px;padding:1px 6px;background:var(--panel2);color:var(--mute);white-space:nowrap}
 /* modal */
+.mact{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.mact button{font-size:12px;padding:3px 9px;border:1px solid #0003;border-radius:6px;background:transparent;color:inherit;cursor:pointer}
 .modal{position:fixed;inset:0;background:#0006;display:grid;place-items:center;z-index:80;padding:14px}
-.modal .box{background:var(--panel);border-radius:12px;padding:22px;width:min(680px,100%);max-height:92vh;overflow:auto}
+.modal .box{background:var(--panel);border-radius:12px;padding:22px 22px 96px;width:min(680px,100%);max-height:92vh;overflow:auto}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
 .form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
 .form .full{grid-column:1/-1}
@@ -595,7 +596,8 @@ function vSala(p){
   const R=p.reunioes||[],ativa=gravacao&&gravacao.pid===p.id;
   return `<div class="g2"><div class="card"><h2>Convidar para a reunião</h2><div class="form" style="margin-top:8px"><label>Data<input type="date" id="rData"></label><label>Horário<input type="time" id="rHora"></label><label class="full">E-mails dos convidados (separados por vírgula)<textarea id="rEmails" placeholder="ana@empresa.com, bruno@empresa.com"></textarea></label><div class="full tools"><button class="btn" id="rConvidar">Criar convite</button></div></div><p class="small">O envio dos e-mails depende da configuração do servidor. O convite fica registrado aqui.</p><h2 style="margin-top:14px">Reuniões</h2>${R.map(r=>`<div class="feed"><div style="flex:1"><b>${esc(fmtDT(r.quando))}</b><small>${esc(r.emails)}</small></div><span class="badge">${r.status==='encerrada'?'Encerrada':'Marcada'}</span></div>`).join('')||'<p class="small">Nenhuma reunião marcada.</p>'}</div><div class="card chat"><h2>Sala de reunião</h2><div class="tools" style="margin-top:8px"><button class="btn ok" id="rAbrir" ${gravacao?'disabled':''}>Abrir sala e gravar</button><button class="btn sec" id="rSair" ${ativa?'':'disabled'}>Encerrar e salvar gravação</button><span class="small">${ativa?'Gravando: a fala de cada pessoa sai com o nome dela.':'Sala fechada.'}</span></div><div class="msgs" id="msgs">${msgsHTML()}</div><form id="chatF"><input id="chatI" placeholder="Escreva uma mensagem para a equipe…" maxlength="2000"><button class="btn">Enviar</button></form></div></div>`;
 }
-const msgsHTML=()=>msgs.map(m=>`<div class="msg ${m.autorId===me()?'me':''}">${av(m.autorId)}<div class="bb"><small>${esc(nm('membros',m.autorId))} · ${new Date(m.t).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</small>${esc(m.texto)}</div></div>`).join('')||'<p class="empty">Sala aberta. Registre aqui as discussões do projeto; tudo fica guardado no servidor.</p>';
+const mensagemAcoes=m=>{const g=(by('projetos',msgPid)||{}).gestorId===me();let h='<div class="mact">';if(m.autorId===me())h+=`<button type="button" data-medit-msg="${esc(m.id)}">Editar</button>`;if(g)h+=`<button type="button" data-mdel="${esc(m.id)}">Excluir</button>`;return h+'</div>'};
+const msgsHTML=()=>msgs.map(m=>`<div class="msg ${m.autorId===me()?'me':''}">${av(m.autorId)}<div class="bb"><small>${esc(nm('membros',m.autorId))} · ${new Date(m.t).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</small>${esc(m.texto)}${m.editadaEm?' <small>(editada)</small>':''}${db&&m.id?mensagemAcoes(m):''}</div></div>`).join('')||'<p class="empty">Sala aberta. Registre aqui as discussões do projeto; tudo fica guardado no servidor.</p>';
 function syncMsgs(pid){
   if(pid===msgPid)return;msgPid=pid;msgs=[];if(msgsUnsub){msgsUnsub();msgsUnsub=null}
   if(!pid)return;
@@ -785,6 +787,8 @@ const upr=$('#updP');if(upr)upr.oninput=()=>$('#updPV').textContent=upr.value+'%
   const fen=$('#fEmpN');if(fen)fen.onsubmit=e=>{e.preventDefault();save('empresas',{id:uid(),nome:fen.n.value.trim(),cor:fen.c.value})};
   const fsn=$('#fSetN');if(fsn)fsn.onsubmit=e=>{e.preventDefault();save('setores',{id:uid(),nome:fsn.n.value.trim()})};
   const pn=$('#pNotas');if(pn)pn.onchange=()=>{pn.blur();save('projetos',{...p,notas:pn.value});toast('Notas salvas')};
+  on('[data-medit-msg]','click',b=>{const m=msgs.find(x=>x.id===b.dataset.meditMsg);if(!m||!db)return;modal('Editar mensagem',`<label class="full">Mensagem<textarea name="texto" required>${esc(m.texto)}</textarea></label>`,async d=>{const t=String(d.texto||'').trim();if(!t)throw new Error('a mensagem não pode ficar vazia');await db.collection('salas/'+msgPid+'/msgs').doc(m.id).update({texto:t,editadaEm:Date.now()});toast('Mensagem editada')})});
+  on('[data-mdel]','click',async b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar';return}try{await db.collection('salas/'+msgPid+'/msgs').doc(b.dataset.mdel).delete();toast('Mensagem excluída')}catch(err){toast('Não foi possível excluir')}});
   const cf=$('#chatF');if(cf)cf.onsubmit=async e=>{e.preventDefault();const i=$('#chatI'),t=i.value.trim();if(!t)return;const msg={autorId:me(),texto:t,t:Date.now()};i.value='';
     if(db){try{await db.collection('salas/'+msgPid+'/msgs').add(msg)}catch(err){toast('Mensagem não enviada');i.value=t}}else{msgs.push(msg);try{localStorage.setItem('gp-msg-'+msgPid,JSON.stringify(msgs))}catch(x){}const b=$('#msgs');b.innerHTML=msgsHTML();b.scrollTop=b.scrollHeight}};
 }

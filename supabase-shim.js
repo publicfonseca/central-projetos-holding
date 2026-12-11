@@ -108,6 +108,20 @@
             next({ docs: docs.slice(0, q._lim), metadata: snap.metadata });
           }, err);
         },
+        doc(mid) {
+          return {
+            async update(patch) {
+              const { data: cur, error: e1 } = await sb.from('mensagens').select('data').eq('id', mid).single();
+              if (e1) throw e1;
+              const { error } = await sb.from('mensagens').update({ data: { ...cur.data, ...patch } }).eq('id', mid);
+              if (error) throw error;
+            },
+            async delete() {
+              const { error } = await sb.from('mensagens').delete().eq('id', mid);
+              if (error) throw error;
+            }
+          };
+        },
         async add(obj) {
           const id = crypto.randomUUID();
           const row = { id, projeto_id: pid, data: { ...obj, id } };
