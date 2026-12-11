@@ -143,6 +143,7 @@ input[type=date].cin{font-size:13px}
 .gbar{position:absolute;top:8px;height:20px;border-radius:10px;overflow:hidden;color:#fff;font-size:11.5px;line-height:20px;padding:0 8px;white-space:nowrap;cursor:pointer}
 .gbar i{position:absolute;inset:0 auto 0 0;background:#fff4}
 .gbar span{position:relative}
+.gout{position:absolute;top:8px;line-height:20px;font-size:12px;font-weight:600;white-space:nowrap;color:inherit}
 .gtoday{position:absolute;top:0;bottom:0;width:2px;background:#e2445c;z-index:2}
 .gmon{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);font-size:11.5px;color:var(--mute);padding:9px 6px}
 .dia{position:absolute;top:10px;width:16px;height:16px;transform:rotate(45deg);border-radius:3px}
@@ -513,7 +514,8 @@ function gantt(rows,miles,groups){
   const t0=Math.min(...all)-864e5*5,t1=Math.max(...all)+864e5*10,sp=t1-t0,x=d=>(d-t0)/sp*100;
   const ms=[];for(let d=new Date(new Date(t0).getFullYear(),new Date(t0).getMonth()+1,1);d<t1;d.setMonth(d.getMonth()+1))ms.push(new Date(d));
   const grid=ms.map(d=>`<div class="gmon" style="left:${x(+d)}%"></div>`).join('')+`<div class="gtoday" style="left:${x(+today())}%" title="Hoje"></div>`;
-  const row=r=>`<div class="gr"><div title="${esc(r.nome)}">${r.av||''}${esc(r.nome)}</div><div class="gtrack">${grid}<div class="gbar" ${r.go?`data-go="${esc(r.go)}"`:`data-open="${esc(r.id)}"`} style="left:${x(+pd(r.inicio))}%;width:${Math.max(1.2,x(+pd(r.fim))-x(+pd(r.inicio)))}%;background:${r.cor}" title="${esc(r.nome)} · ${fmt(r.inicio)} a ${fmt(r.fim)} · ${r.prog}%"><i style="width:${r.prog}%"></i><span>${r.prog}%</span></div></div></div>`;
+  const bw=r=>Math.max(1.2,x(+pd(r.fim))-x(+pd(r.inicio)));
+  const row=r=>`<div class="gr"><div title="${esc(r.nome)}">${r.av||''}${esc(r.nome)}</div><div class="gtrack">${grid}<div class="gbar" ${r.go?`data-go="${esc(r.go)}"`:`data-open="${esc(r.id)}"`} style="left:${x(+pd(r.inicio))}%;width:${Math.max(1.2,x(+pd(r.fim))-x(+pd(r.inicio)))}%;background:${r.cor}" title="${esc(r.nome)} · ${fmt(r.inicio)} a ${fmt(r.fim)} · ${r.prog}%"><i style="width:${r.prog}%"></i>${bw(r)<12?'':`<span>${r.prog}%</span>`}</div>${bw(r)<12?`<b class="gout" style="left:calc(${x(+pd(r.fim))}% + 6px)">${r.prog}%</b>`:''}</div></div>`;
   let body='';
   if(groups)groups.forEach(g=>{const rs=rows.filter(r=>r.g===g.k);if(!rs.length)return;body+=`<div class="gr gg" style="--gc:${g.c}"><div>${esc(g.n)}</div><div></div></div>`+rs.map(row).join('')});
   else body=rows.map(row).join('');
