@@ -256,7 +256,9 @@ main{padding-bottom:90px}
 .gsearch input{font-size:16px}
 .ib{width:40px;height:40px}
 .top .ib[href]{width:40px}
-main{padding:14px 12px 110px}
+main{padding:14px 12px 150px}
+.bnav{padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
+.bnav a{padding-top:7px;min-height:52px}
 h1{font-size:20px;line-height:1.25}
 .ph{flex-wrap:wrap;gap:8px}
 .ph .btn,.tools .btn{min-height:42px}
@@ -960,19 +962,6 @@ async function seed(){
 
 render();init();
 }
-</script>
-<script>
-(function(){
-  function ajustaSelo(){
-    if(innerWidth>900)return;
-    const achado=[...document.querySelectorAll('body *')].find(el=>el.children.length<=3&&/Powered\s*by\s*Netlify/i.test(el.textContent||'')&&el.textContent.length<60);
-    let el=achado;
-    while(el&&getComputedStyle(el).position!=='fixed')el=el.parentElement;
-    if(el)el.style.bottom='78px';
-  }
-  addEventListener('load',ajustaSelo);
-  setInterval(ajustaSelo,2000);
-})();
 </script>
 </body>
 </html>
