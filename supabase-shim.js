@@ -201,13 +201,20 @@
 
   /* ---------- atividade: entradas e saídas ---------- */
   const atividade = {
-    registrarSaidaAoFechar(membroId) {
-      if (!membroId || !tokenAtual) return;
-      fetch(SUPABASE_URL + '/rest/v1/atividade', {
-        method: 'POST', keepalive: true,
-        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + tokenAtual, Prefer: 'return=minimal' },
-        body: JSON.stringify({ id: crypto.randomUUID(), membro_id: membroId, tipo: 'saida' })
-      }).catch(() => {});
+    /* batimento: a cada 60 s o sistema avisa que a pessoa está ativa; sem batimento por 10 min o servidor registra a saída */
+    iniciarBatimento(membroId) {
+      const bater = async () => {
+        try {
+          await ensureSession();
+          const { data } = await sb.from('sinal').select('encerrado').eq('membro_id', membroId).maybeSingle();
+          if (data && data.encerrado) await this.registrar(membroId, 'entrada');
+          await sb.from('sinal').upsert({ membro_id: membroId, visto_em: new Date().toISOString(), encerrado: false });
+        } catch (e) {}
+      };
+      bater();
+      clearInterval(this._timer);
+      this._timer = setInterval(bater, 60000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) bater(); });
     },
     async registrar(membroId, tipo) {
       await ensureSession();
