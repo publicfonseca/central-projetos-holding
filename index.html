@@ -442,6 +442,7 @@ async function salvarConfig(e){
     const file=f.logo.files[0];
     if(file)logo_url=await cfgApi.uploadLogo(file);
     CFG=await cfgApi.save({nome:f.nome.value.trim(),endereco:f.endereco.value.trim(),logo_url,configurada:true});
+    await save('empresas',{id:'empresa-principal',nome:CFG.nome,cor:'#0073ea'},false);
     render();
   }catch(err){msg.textContent='Não foi possível salvar: '+(err.message||err);btn.disabled=false}
 }
@@ -878,11 +879,10 @@ function vEquipe(){
   <div class="card scroll" style="padding:0;margin-top:16px"><table class="lt"><thead><tr><th>Nome</th><th>Função</th><th>Setor</th><th>E-mail</th><th>Telefone</th><th>Tarefas ativas</th><th>No prazo</th><th></th></tr></thead><tbody>${S.membros.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>{const mine=S.etapas.filter(e=>e.responsavelId===m.id),done=mine.filter(e=>e.status==='concluido'),onT=done.filter(x=>!x.concluidoEm||x.concluidoEm<=x.fim).length;return `<tr><td><span class="who" style="padding:0;color:var(--ink)">${av(m.id)}<b>${esc(m.nome)}</b></span></td><td>${esc(m.funcao)}</td><td>${esc(nm('setores',m.setorId))}</td><td>${esc(m.email)}</td><td style="white-space:nowrap">${esc(m.telefone)}</td><td>${mine.filter(isOpen).length}</td><td>${done.length?Math.round(onT/done.length*100)+'%':'—'}</td><td><button class="btn sec sm" data-medit="${esc(m.id)}">Editar</button></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">Ninguém cadastrado.</td></tr>'}</tbody></table></div>`;
 }
 function vCad(){
-  return `<h1>Cadastros</h1><div class="meta">Empresas e setores reutilizáveis em qualquer projeto</div><div class="g2" style="margin-top:16px">
-  <div class="card"><h2>Empresas</h2>${S.empresas.map(e=>`<div class="frow"><span class="dot" style="background:${esc(e.cor)};width:14px;height:14px"></span><b style="flex:1">${esc(e.nome)}</b><span class="small">${S.projetos.filter(p=>p.empresaId===e.id).length} projetos</span><button class="btn sec sm" data-del="empresas:${esc(e.id)}">Remover</button></div>`).join('')}
-  <form class="tools" id="fEmpN" style="margin-top:12px"><input class="tb tsearch" name="n" placeholder="Nome da empresa" required style="flex:1"><input type="color" name="c" value="#0073ea" aria-label="Cor" style="width:44px;height:36px;border:0;background:none"><button class="btn">Adicionar</button></form></div>
+  return `<h1>Cadastros</h1><div class="meta">Setores e equipe reutilizáveis em qualquer projeto</div><div class="g2" style="margin-top:16px">
   <div class="card"><h2>Setores</h2>${S.setores.map((s,i)=>`<div class="frow"><span class="dot" style="background:${GC[i%GC.length]}"></span><b style="flex:1">${esc(s.nome)}</b><span class="small">${S.membros.filter(m=>m.setorId===s.id).length} pessoas</span><button class="btn sec sm" data-del="setores:${esc(s.id)}">Remover</button></div>`).join('')}
-  <form class="tools" id="fSetN" style="margin-top:12px"><input class="tb tsearch" name="n" placeholder="Novo setor" required style="flex:1"><button class="btn">Adicionar</button></form></div></div>
+  <form class="tools" id="fSetN" style="margin-top:12px"><input class="tb tsearch" name="n" placeholder="Novo setor" required style="flex:1"><button class="btn">Adicionar</button></form></div>
+  <div class="card"><h2>Equipe</h2>${S.membros.map(m=>`<div class="frow"><b style="flex:1">${esc(m.nome||m.email||"")}</b><span class="small">${esc(nm("setores",m.setorId)||"")}</span></div>`).join("")}<a class="btn sec" style="margin-top:12px;display:inline-block" href="#equipe">Cadastrar pessoas</a></div></div>
   ${(conta.canEdit||mode==='local')&&(S.empresas.some(isEx)||S.membros.some(isEx)||S.projetos.some(isEx))?`<div class="card" style="border-color:#e2445c"><h2>Preparar para uso real</h2><p class="small" style="margin-top:0">Remove as empresas, setores, pessoas, projetos, tarefas e avisos de exemplo. Os cadastros feitos por você ficam intactos. Esta ação não pode ser desfeita.</p><button class="btn" style="background:#e2445c" data-act="unseed">Remover dados de exemplo</button></div>`:''}
   <div class="card" style="margin-top:16px"><h2>Acesso da equipe</h2><p class="small" style="margin-top:0">Cadastre cada pessoa em Equipe com o mesmo e-mail da conta que ela usa para entrar. Ao abrir o link, o sistema a identifica sozinho. Quem não for reconhecido escolhe o próprio nome no ícone de perfil uma vez, e a conta fica vinculada.</p></div>`;
 }
