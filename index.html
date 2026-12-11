@@ -660,17 +660,18 @@ async function iniciarSala(p){
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('Permita o uso do microfone para gravar a reunião');return}
   const chunks=[],mr=new MediaRecorder(stream);mr.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data)};mr.start(1000);
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null;
-  if(SR){sr=new SR();sr.lang='pt-BR';sr.continuous=true;sr.interimResults=false;sr.onresult=ev=>{const t=[...ev.results].slice(ev.resultIndex).filter(r=>r.isFinal).map(r=>r[0].transcript).join(' ').trim();if(t)falar(p.id,t)};sr.onend=()=>{if(gravacao&&gravacao.sr===sr)try{sr.start()}catch(e){}};try{sr.start()}catch(e){}}
+  if(!SR)toast('Este navegador não transcreve a fala. Use o Google Chrome ou o Microsoft Edge. O áudio continua sendo gravado.');
+  if(SR){sr=new SR();sr.lang='pt-BR';sr.continuous=true;sr.interimResults=false;sr.onresult=ev=>{const t=[...ev.results].slice(ev.resultIndex).filter(r=>r.isFinal).map(r=>r[0].transcript).join(' ').trim();if(t)falar(p.id,t)};sr.onerror=ev=>{if(ev.error==='no-speech')return;toast({'not-allowed':'Permita o uso do microfone para transcrever a fala','network':'Sem conexão para transcrever a fala','audio-capture':'Microfone não encontrado'}[ev.error]||'Erro na transcrição: '+ev.error)};sr.onend=()=>{if(gravacao&&gravacao.sr===sr)try{sr.start()}catch(e){}};try{sr.start()}catch(e){toast('Não foi possível iniciar a transcrição')}}
   gravacao={pid:p.id,mr,chunks,stream,sr};
   toast('Sala aberta. A fala e a gravação estão sendo registradas.');render();
 }
-function falar(pid,texto){const msg={autorId:me(),texto,t:Date.now(),tipo:'fala'};if(db)db.collection('salas/'+pid+'/msgs').add(msg);else msgs.push(msg)}
+function falar(pid,texto){const msg={autorId:me(),texto,t:Date.now(),tipo:'fala'};if(db)db.collection('salas/'+pid+'/msgs').add(msg).catch(()=>toast('Não foi possível registrar uma fala'));else msgs.push(msg)}
 async function encerrarSala(p){
   const g=gravacao;if(!g)return;gravacao=null;
   if(g.sr){g.sr.onend=null;try{g.sr.stop()}catch(e){}}
   await new Promise(res=>{g.mr.onstop=res;g.mr.stop()});
   g.stream.getTracks().forEach(t=>t.stop());
-  const blob=new Blob(g.chunks,{type:'audio/webm'}),nome=`gravacao-reuniao-${ymd(new Date())}-${String(nm('membros',me())).replace(/\s+/g,'-')}.webm`;
+  const blob=new Blob(g.chunks,{type:'audio/webm'});if(!blob.size)toast('A gravação ficou vazia: verifique o microfone');const nome=`gravacao-reuniao-${ymd(new Date())}-${String(nm('membros',me())).replace(/\s+/g,'-')}.webm`;
   let anexos=p.anexos||[];
   if(assets){try{const r=await assets.upload(new File([blob],nome,{type:'audio/webm'}));anexos=[...anexos,{nome,id:r.id,url:'/_blob/'+r.id,vis:'equipe',t:Date.now(),autorId:me(),setorId:'',tam:r.sizeBytes}]}catch(e){toast('Não foi possível guardar a gravação')}}
   const reunioes=(p.reunioes||[]).map(r=>r.status!=='encerrada'?{...r,status:'encerrada',encerrada:Date.now()}:r);
