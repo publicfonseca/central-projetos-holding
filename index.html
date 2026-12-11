@@ -665,7 +665,7 @@ async function iniciarSala(p){
   gravacao={pid:p.id,mr,chunks,stream,sr};
   toast('Sala aberta. A fala e a gravação estão sendo registradas.');render();
 }
-function falar(pid,texto){const msg={autorId:me(),texto,t:Date.now(),tipo:'fala'};if(db)db.collection('salas/'+pid+'/msgs').add(msg).catch(()=>toast('Não foi possível registrar uma fala'));else msgs.push(msg)}
+function falar(pid,texto){const msg={autorId:me(),texto,t:Date.now(),tipo:'fala'};if(db)db.collection('salas/'+pid+'/msgs').add(msg).catch(err=>toast(/row-level|policy/i.test(err.message||'')?'Sua conta não está cadastrada na Equipe com este e-mail':'Não foi possível registrar uma fala'));else msgs.push(msg)}
 async function encerrarSala(p){
   const g=gravacao;if(!g)return;gravacao=null;
   if(g.sr){g.sr.onend=null;try{g.sr.stop()}catch(e){}}
@@ -791,7 +791,7 @@ const upr=$('#updP');if(upr)upr.oninput=()=>$('#updPV').textContent=upr.value+'%
   on('[data-medit-msg]','click',b=>{const m=msgs.find(x=>x.id===b.dataset.meditMsg);if(!m||!db)return;modal('Editar mensagem',`<label class="full">Mensagem<textarea name="texto" required>${esc(m.texto)}</textarea></label>`,async d=>{const t=String(d.texto||'').trim();if(!t)throw new Error('a mensagem não pode ficar vazia');await db.collection('salas/'+msgPid+'/msgs').doc(m.id).update({texto:t,editadaEm:Date.now()});toast('Mensagem editada')})});
   on('[data-mdel]','click',async b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar';return}try{await db.collection('salas/'+msgPid+'/msgs').doc(b.dataset.mdel).delete();toast('Mensagem excluída')}catch(err){toast('Não foi possível excluir')}});
   const cf=$('#chatF');if(cf)cf.onsubmit=async e=>{e.preventDefault();const i=$('#chatI'),t=i.value.trim();if(!t)return;const msg={autorId:me(),texto:t,t:Date.now()};i.value='';
-    if(db){try{await db.collection('salas/'+msgPid+'/msgs').add(msg)}catch(err){toast('Mensagem não enviada');i.value=t}}else{msgs.push(msg);try{localStorage.setItem('gp-msg-'+msgPid,JSON.stringify(msgs))}catch(x){}const b=$('#msgs');b.innerHTML=msgsHTML();b.scrollTop=b.scrollHeight}};
+    if(db){try{await db.collection('salas/'+msgPid+'/msgs').add(msg)}catch(err){const sem=err.code==='42501'||/row-level|policy/i.test(err.message||'');toast(sem?'Sua conta não está cadastrada na Equipe com este e-mail':'Mensagem não enviada: '+(err.message||'erro'));i.value=t}}else{msgs.push(msg);try{localStorage.setItem('gp-msg-'+msgPid,JSON.stringify(msgs))}catch(x){}const b=$('#msgs');b.innerHTML=msgsHTML();b.scrollTop=b.scrollHeight}};
 }
 
 /* ================= equipe / cadastros / avisos ================= */
