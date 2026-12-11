@@ -426,13 +426,13 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()===
 
 const setupPendente=()=>!!CFG&&!CFG.configurada&&mode==='servidor'&&isAdm();
 function brandar(){if(!CFG||!CFG.configurada)return;const l=$('.logo');if(l)l.innerHTML=`<img src="${esc(CFG.logo_url||'/icons/icon-192.png')}" alt="" width="28" height="28" style="border-radius:8px;flex:none;object-fit:contain"><span>${esc(CFG.nome||'Projects')}</span>`}
-function vSetup(){return `<div style="max-width:560px;margin:24px auto"><h1>Configuração inicial</h1><div class="meta">Informe os dados da empresa que usa o sistema. Eles aparecem no topo do sistema.</div>
+function vSetup(editando=false){return `<div style="max-width:560px;margin:24px auto"><h1>${editando?'Dados da empresa':'Configuração inicial'}</h1><div class="meta">${editando?'Altere os dados da empresa. Eles aparecem no topo do sistema.':'Informe os dados da empresa que usa o sistema. Eles aparecem no topo do sistema.'}</div>
 <form id="cfgForm" class="card form" style="margin-top:16px">
 <label>Nome da empresa<input name="nome" required value="${esc(CFG.nome||'')}"></label>
 <label>Endereço<input name="endereco" required value="${esc(CFG.endereco||'')}"></label>
-<label>Logomarca (PNG ou JPG)<input name="logo" type="file" accept="image/*"></label>
+<label>Logomarca (PNG ou JPG)<input name="logo" type="file" accept="image/*"></label>${CFG.logo_url?`<img src="${esc(CFG.logo_url)}" alt="" style="width:64px;height:64px;object-fit:contain;margin-top:8px">`:''}
 <div class="small" id="cfgMsg"></div>
-<button class="btn" type="submit" style="margin-top:12px">Salvar e começar</button></form></div>`}
+<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" type="submit">${editando?'Salvar alterações':'Salvar e começar'}</button>${editando?'<a class="btn sec" href="#cadastros">Voltar</a>':''}</div></form></div>`}
 async function salvarConfig(e){
   e.preventDefault();const f=e.target,msg=$('#cfgMsg'),btn=f.querySelector('button');
   btn.disabled=true;msg.textContent='Salvando…';
@@ -442,6 +442,7 @@ async function salvarConfig(e){
     if(file)logo_url=await cfgApi.uploadLogo(file);
     CFG=await cfgApi.save({nome:f.nome.value.trim(),endereco:f.endereco.value.trim(),logo_url,configurada:true});
     await save('empresas',{id:'empresa-principal',nome:CFG.nome,cor:'#0073ea'},false);
+    if(route()==='empresa')location.hash='#cadastros';
     render();
   }catch(err){msg.textContent='Não foi possível salvar: '+(err.message||err);btn.disabled=false}
 }
@@ -454,6 +455,7 @@ function render(){
   brandar();
   const r=route(),m=$('#main');
   if(setupPendente()){m.innerHTML=vSetup();$('#cfgForm').onsubmit=salvarConfig;return}
+  if(r==='empresa'&&CFG?.configurada){m.innerHTML=vSetup(true);$('#cfgForm').onsubmit=salvarConfig;return}
   syncMsgs(r.startsWith('p-')?r.slice(2):null);
   if(mode==='carregando'&&!S.projetos.length){m.innerHTML=`<p class="small">${esc(note||'Carregando dados do servidor…')}</p>`;return}
   const top=(note?`<div class="note">${esc(note)}</div>`:'')+(mode==='local'?`<div class="note">Modo local: os dados ficam só neste navegador. Abra pelo link do sistema, com sua conta, para gravar no servidor.</div>`:'')+(!me()&&S.membros.length?`<div class="note">Escolha quem você é no ícone de perfil, no canto superior direito, para registrar atualizações, anexos e mensagens no seu nome.</div>`:'');
@@ -875,7 +877,7 @@ function vEquipe(){
   <div class="card scroll" style="padding:0;margin-top:16px"><table class="lt"><thead><tr><th>Nome</th><th>Função</th><th>Setor</th><th>E-mail</th><th>Telefone</th><th>Tarefas ativas</th><th>No prazo</th><th></th></tr></thead><tbody>${S.membros.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>{const mine=S.etapas.filter(e=>e.responsavelId===m.id),done=mine.filter(e=>e.status==='concluido'),onT=done.filter(x=>!x.concluidoEm||x.concluidoEm<=x.fim).length;return `<tr><td><span class="who" style="padding:0;color:var(--ink)">${av(m.id)}<b>${esc(m.nome)}</b></span></td><td>${esc(m.funcao)}</td><td>${esc(nm('setores',m.setorId))}</td><td>${esc(m.email)}</td><td style="white-space:nowrap">${esc(m.telefone)}</td><td>${mine.filter(isOpen).length}</td><td>${done.length?Math.round(onT/done.length*100)+'%':'—'}</td><td><button class="btn sec sm" data-medit="${esc(m.id)}">Editar</button></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">Ninguém cadastrado.</td></tr>'}</tbody></table></div>`;
 }
 function vCad(){
-  return `<h1>Cadastros</h1><div class="meta">Setores e equipe reutilizáveis em qualquer projeto</div><div class="g2" style="margin-top:16px">
+  return `<h1>Cadastros</h1><div class="meta">Setores e equipe reutilizáveis em qualquer projeto</div><div class="card" style="margin-top:16px"><h2>Empresa</h2>${CFG?.configurada?`<div class="frow">${CFG.logo_url?`<img src="${esc(CFG.logo_url)}" alt="" style="width:36px;height:36px;object-fit:contain;border-radius:8px">`:''}<b style="flex:1">${esc(CFG.nome)}</b><span class="small">${esc(CFG.endereco)}</span></div>`:'<p class="small">Dados da empresa ainda não preenchidos.</p>'}<a class="btn sec" style="margin-top:12px;display:inline-block" href="#empresa">Editar dados da empresa</a></div><div class="g2" style="margin-top:16px">
   <div class="card"><h2>Setores</h2>${S.setores.map((s,i)=>`<div class="frow"><span class="dot" style="background:${GC[i%GC.length]}"></span><b style="flex:1">${esc(s.nome)}</b><span class="small">${S.membros.filter(m=>m.setorId===s.id).length} pessoas</span><button class="btn sec sm" data-del="setores:${esc(s.id)}">Remover</button></div>`).join('')}
   <form class="tools" id="fSetN" style="margin-top:12px"><input class="tb tsearch" name="n" placeholder="Novo setor" required style="flex:1"><button class="btn">Adicionar</button></form></div>
   <div class="card"><h2>Equipe</h2>${S.membros.map(m=>`<div class="frow"><b style="flex:1">${esc(m.nome||m.email||"")}</b><span class="small">${esc(nm("setores",m.setorId)||"")}</span></div>`).join("")}<a class="btn sec" style="margin-top:12px;display:inline-block" href="#equipe">Cadastrar pessoas</a></div></div>
