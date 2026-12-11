@@ -1,5 +1,5 @@
-// Cria/atualiza/remove, na agenda Google de cada responsável, o evento do prazo da tarefa.
-// Chamada pelo pg_cron com o token interno AVISO_TOKEN.
+// Cria/atualiza/remove, na agenda Google de cada integrante da tarefa (responsável e colaboradores),
+// o evento do prazo. Chamada pelo pg_cron com o token interno AVISO_TOKEN.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const API = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
@@ -27,32 +27,34 @@ Deno.serve(async (req) => {
     const d = e.data ?? {};
     const gcal: Record<string, string> = { ...(d.gcal ?? {}) };
     const ativa = !!d.fim && !["concluido", "excluido"].includes(d.status);
-    const resp: string | undefined = d.responsavelId;
+    // integrantes da tarefa: responsável + colaboradores
+    const alvo = new Set<string>(ativa ? [d.responsavelId, ...(d.colab ?? [])].filter(Boolean) : []);
     let mudou = false;
 
     for (const mid of Object.keys(gcal)) {
-      if (!(ativa && mid === resp)) {
+      if (!alvo.has(mid)) {
         const t = acesso[mid];
         if (t) await fetch(`${API}/${gcal[mid]}`, { method: "DELETE", headers: { authorization: "Bearer " + t } });
         delete gcal[mid]; mudou = true; removidos++;
       }
     }
-    const t = resp ? acesso[resp] : undefined;
-    if (ativa && resp && t) {
+    for (const mid of alvo) {
+      const t = acesso[mid];
+      if (!t) continue;
       const corpo = JSON.stringify({
         summary: "Projects: " + (d.nome ?? "Tarefa") + (nomeProjeto[d.projetoId] ? " (" + nomeProjeto[d.projetoId] + ")" : ""),
         description: "Prazo da tarefa no sistema Projects.",
         start: { date: d.fim }, end: { date: diaSeguinte(d.fim) },
       });
       let ok = false;
-      if (gcal[resp]) {
-        const r = await fetch(`${API}/${gcal[resp]}`, { method: "PATCH", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: corpo });
-        if (r.ok) { ok = true; atualizados++; } else { delete gcal[resp]; mudou = true; }
+      if (gcal[mid]) {
+        const r = await fetch(`${API}/${gcal[mid]}`, { method: "PATCH", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: corpo });
+        if (r.ok) { ok = true; atualizados++; } else { delete gcal[mid]; mudou = true; }
       }
       if (!ok) {
         const r = await fetch(API, { method: "POST", headers: { authorization: "Bearer " + t, "content-type": "application/json" }, body: corpo });
         const j = await r.json();
-        if (j.id) { gcal[resp] = j.id; criados++; mudou = true; }
+        if (j.id) { gcal[mid] = j.id; criados++; mudou = true; }
       }
     }
     if (mudou) await sb.from("etapas").update({ data: { ...d, gcal } }).eq("id", e.id);
