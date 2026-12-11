@@ -858,7 +858,6 @@ const upr=$('#updP');if(upr)upr.oninput=()=>$('#updPV').textContent=upr.value+'%
     perm:async()=>{try{const r=await Notification.requestPermission();toast(r==='granted'?'Avisos ativados neste aparelho':'O navegador não permitiu avisos aqui')}catch(e){toast('Este navegador não permite avisos nesta janela')}}};
   on('[data-act]','click',b=>act[b.dataset.act]&&act[b.dataset.act]());
   on('[data-papel]','change',el=>{const mm=by('membros',el.dataset.papel);if(mm)save('membros',{...mm,papelAcesso:el.value},false)});
-  const pw=$('#pWho');if(pw)pw.onchange=()=>{if(pw.value)setPessoa(pw.value)};
   on('[data-medit]','click',b=>membroForm(by('membros',b.dataset.medit)));
   on('[data-read]','click',b=>{const n=by('notificacoes',b.dataset.read);save('notificacoes',{...n,lida:true},false)});
   on('[data-del]','click',b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar';return}const[c,id]=b.dataset.del.split(':');del(c,id)});
@@ -896,12 +895,12 @@ async function sair(){if(!confirm('Sair do sistema neste navegador?'))return;try
 function vPerfil(){
   const m=by('membros',me());
   const escolha=`<label>Quem sou eu neste sistema<select id="pWho"><option value="">Escolha seu nome…</option>${S.membros.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(x=>`<option value="${esc(x.id)}"${x.id===me()?' selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>`;
-  if(!m)return `<h1>Perfil</h1><div class="card" style="margin-top:16px"><p>Você ainda não está identificado no sistema. Escolha seu nome abaixo.</p><div class="form">${escolha}</div></div>`;
+  if(!m)return `<h1>Perfil</h1><div class="card" style="margin-top:16px"><p>Você ainda não está identificado no sistema. Peça ao administrador para cadastrá-lo na Equipe com o seu e-mail.</p></div>`;
   return `<h1>Perfil</h1><div class="meta">Seus dados e acesso no sistema</div>
   <div class="card" style="margin-top:16px"><span class="who" style="padding:0">${av(m.id)}<span><b style="font-size:16px">${esc(m.nome)}</b><br><span class="small">${esc(m.funcao||'')} · ${esc(nm('setores',m.setorId))}</span></span></span>
   <p class="small" style="margin:12px 0 0">E-mail: <b>${esc(m.email||'—')}</b><br>Telefone: <b>${esc(m.telefone||'—')}</b><br>Função de acesso: <b>${esc(PAP[m.papelAcesso||'operador'])}</b><br>Projetos que participo: <b>${meusProjetos().length}</b></p>
   <div class="tools" style="margin-top:12px"><button class="btn sec" data-medit="${esc(m.id)}">${IC.edit} Editar meus dados</button><a class="btn sec" href="#meus">Ver projetos que participo</a></div></div>
-  <div class="card" style="margin-top:16px"><h2>Trocar de pessoa</h2><p class="small" style="margin-top:0">Use só se o sistema reconheceu o nome errado.</p><div class="form">${escolha}</div></div>`;
+  `;
 }
 function vMeus(){
   if(!me())return `<h1>Projetos que participo</h1><div class="card empty" style="margin-top:16px">Escolha quem você é em <a href="#perfil">Perfil</a> para ver seus projetos.</div>`;
