@@ -31,7 +31,7 @@
         btn.disabled = true;
         const { error } = await sb.auth.signInWithOtp({
           email: document.getElementById('lg-mail').value.trim(),
-          options: { emailRedirectTo: location.origin + location.pathname }
+          options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname }
         });
         btn.disabled = false;
         msg.textContent = error ? 'Não foi possível enviar: ' + error.message : 'Pronto! Abra o link que chegou no seu e-mail.';
@@ -151,6 +151,17 @@
     async me() {
       const session = await ensureSession();
       return { id: session.user.id, email: session.user.email, canEdit: true, isOwner: false };
+    },
+    async convidar(email, membroId) {
+      const session = await ensureSession();
+      const r = await fetch(SUPABASE_URL + '/functions/v1/convidar-membro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + session.access_token },
+        body: JSON.stringify({ email, membroId, redirectTo: location.origin + location.pathname })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.erro || 'Não foi possível enviar o convite');
+      return j;
     },
     async signOut() {
       await sb.auth.signOut();

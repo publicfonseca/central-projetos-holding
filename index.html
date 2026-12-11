@@ -874,8 +874,9 @@ function membroForm(m,after){
   <label>E-mail<input type="email" name="email" value="${esc(m.email)}"></label>
   <label>Telefone (WhatsApp)<input type="tel" name="telefone" value="${esc(m.telefone)}" placeholder="(11) 90000-0000"></label>${isAdm()?`<label>Função de acesso<select name="papelAcesso">${Object.entries(PAP).map(([k,v])=>`<option value="${k}"${(m.papelAcesso||'operador')===k?' selected':''}>${v}</option>`).join('')}</select></label>`:''}`,
   async d=>{await save('membros',{...m,nome:d.nome,funcao:d.funcao,setorId:d.setorId,email:d.email,telefone:d.telefone,...(d.papelAcesso?{papelAcesso:d.papelAcesso}:{})},false);toast('Pessoa salva');after&&after(m.id)},
-  m.nome?`<button type="button" class="btn sec" id="delM">Remover</button>`:'');
+  (m.nome&&isAdm()&&m.email&&S.membros.some(x=>x.id===m.id)?`<button type="button" class="btn sec" id="convM">Enviar convite</button>`:'')+(m.nome?`<button type="button" class="btn sec" id="delM">Remover</button>`:''));
   const b=$('#delM');if(b)b.onclick=async()=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar';return}await del('membros',m.id);close()};
+  const cv=$('#convM');if(cv)cv.onclick=async()=>{const u=await window.claude?.use?.('user');if(!u?.convidar){toast('O convite é enviado pelo site publicado');return}cv.disabled=true;try{const r=await u.convidar(m.email,m.id);toast(r.jaTemAcesso?'Esta pessoa já tem acesso: use o link de login':'Convite enviado para '+m.email)}catch(e){toast(e.message||'Não foi possível enviar o convite')}finally{cv.disabled=false}};
 }
 
 /* ================= busca global ================= */
