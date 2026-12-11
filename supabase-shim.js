@@ -230,9 +230,12 @@
       const { error } = await sb.from('atividade').insert({ id: crypto.randomUUID(), membro_id: membroId, tipo, dispositivo });
       if (error) throw error;
     },
-    async listar() {
+    async listar(f = {}) {
       await ensureSession();
-      const { data, error } = await sb.from('atividade').select('membro_id,tipo,quando,dispositivo').order('quando', { ascending: false }).limit(500);
+      let q = sb.from('atividade').select('membro_id,tipo,quando,dispositivo').order('quando', { ascending: false }).limit(5000);
+      if (f.inicio) q = q.gte('quando', f.inicio);
+      if (f.fim) q = q.lte('quando', f.fim);
+      const { data, error } = await q;
       if (error) throw error;
       return data;
     }
