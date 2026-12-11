@@ -383,7 +383,6 @@ async function del(col,id){
 }
 function persist(){try{localStorage.setItem('gp-local',JSON.stringify(S))}catch(e){}}
 let ONLINE=new Set(),presOK=false,ATIV=null,ATIV_CARREGANDO=false,IDENT=null,ATIVI=null,SAIU=false;
-window.addEventListener('pagehide',()=>{if(!SAIU&&ATIVI&&IDENT)ATIVI.registrarSaidaAoFechar(IDENT)});
 async function iniciarPresenca(){
   const id=me();if(!id||presOK||mode!=='servidor')return;presOK=true;
   try{
@@ -391,6 +390,7 @@ async function iniciarPresenca(){
     const at=await window.claude?.use?.('atividade');
     IDENT=id;ATIVI=at;
     await at.registrar(id,'entrada');
+    at.iniciarBatimento(id);
   }catch(e){console.warn(e)}
 }
 const ponto=id=>`<span title="${ONLINE.has(id)?'Conectado agora':'Desconectado'}" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${ONLINE.has(id)?'#00c875':'#e2445c'};margin-right:8px;flex:none"></span>`;
