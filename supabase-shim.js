@@ -194,6 +194,14 @@
     },
     async registrar(membroId, tipo) {
       await ensureSession();
+      if (tipo === 'entrada') {
+        /* se a sessão anterior ficou aberta (ex.: recarregou a página), ela é encerrada antes da nova entrada */
+        const { data: ult } = await sb.from('atividade').select('tipo').eq('membro_id', membroId).order('quando', { ascending: false }).limit(1).maybeSingle();
+        if (ult && ult.tipo === 'entrada') {
+          const { data: sin } = await sb.from('sinal').select('visto_em').eq('membro_id', membroId).maybeSingle();
+          await sb.from('atividade').insert({ id: crypto.randomUUID(), membro_id: membroId, tipo: 'saida', quando: sin?.visto_em || new Date().toISOString() });
+        }
+      }
       const { error } = await sb.from('atividade').insert({ id: crypto.randomUUID(), membro_id: membroId, tipo });
       if (error) throw error;
     },
