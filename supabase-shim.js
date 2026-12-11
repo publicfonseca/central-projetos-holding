@@ -151,6 +151,9 @@
     async me() {
       const session = await ensureSession();
       return { id: session.user.id, email: session.user.email, canEdit: true, isOwner: false };
+    },
+    async signOut() {
+      await sb.auth.signOut();
     }
   };
 

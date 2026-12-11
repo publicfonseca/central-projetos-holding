@@ -376,7 +376,7 @@ function drawChrome(){
   $('#side [data-act=newProj]').onclick=()=>projForm();
 }
 $('#sbBtn').onclick=()=>$('#shell').classList.toggle('sbopen');
-$('#meBtn').onclick=e=>pop(e.currentTarget,`<div class="small" style="padding:4px 8px">Você está como</div>`+S.membros.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>`<button class="opt" data-v="${esc(m.id)}">${av(m.id)} ${esc(m.nome)}</button>`).join(''),v=>{setMe(v);conta.linked=true;const m=by('membros',v);if(m&&conta.id&&!m.contaId&&!S.membros.some(x=>x.contaId===conta.id))save('membros',{...m,contaId:conta.id},false);render();toast('Perfil: '+nm('membros',v))});
+$('#meBtn').onclick=e=>pop(e.currentTarget,`<div class="small" style="padding:4px 8px">Você está como<br><b>${esc(nm('membros',me())||'—')}</b></div><button class="opt" data-v="perfil">${IC.edit}<span>Perfil</span></button><button class="opt" data-v="meus">${IC.proj}<span>Projetos que participo</span></button><button class="opt" data-v="sair"><span>Sair do sistema</span></button>`,v=>{if(v==='sair')sair();else location.hash=v});
 addEventListener('hashchange',()=>{U.ptab='quadro';U.drawer=null;$('#shell').classList.remove('sbopen');render();scrollTo(0,0)});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#q').focus()}if(e.key==='Escape'){closePop();if(U.drawer){U.drawer=null;render()}}});
 
@@ -390,7 +390,7 @@ function render(){
   syncMsgs(r.startsWith('p-')?r.slice(2):null);
   if(mode==='carregando'&&!S.projetos.length){m.innerHTML=`<p class="small">${esc(note||'Carregando dados do servidor…')}</p>`;return}
   const top=(note?`<div class="note">${esc(note)}</div>`:'')+(mode==='local'?`<div class="note">Modo local: os dados ficam só neste navegador. Abra pelo link do sistema, com sua conta, para gravar no servidor.</div>`:'')+(!me()&&S.membros.length?`<div class="note">Escolha quem você é no ícone de perfil, no canto superior direito, para registrar atualizações, anexos e mensagens no seu nome.</div>`:'');
-  const v=r.startsWith('p-')?vProjeto(r.slice(2)):({inicio:vDash,projetos:vProjetos,equipe:vEquipe,cadastros:vCad,admin:vAdmin,alertas:vAlertas}[r]||vDash)();
+  const v=r.startsWith('p-')?vProjeto(r.slice(2)):({inicio:vDash,projetos:vProjetos,equipe:vEquipe,cadastros:vCad,admin:vAdmin,perfil:vPerfil,meus:vMeus,alertas:vAlertas}[r]||vDash)();
   const sx=m.querySelector('.tblw')?[...m.querySelectorAll('.tblw')].map(x=>x.scrollLeft):[];
   m.innerHTML=top+v;
   m.querySelectorAll('.tblw').forEach((x,i)=>x.scrollLeft=sx[i]||0);
@@ -778,6 +778,7 @@ const upr=$('#updP');if(upr)upr.oninput=()=>$('#updPV').textContent=upr.value+'%
     perm:async()=>{try{const r=await Notification.requestPermission();toast(r==='granted'?'Avisos ativados neste aparelho':'O navegador não permitiu avisos aqui')}catch(e){toast('Este navegador não permite avisos nesta janela')}}};
   on('[data-act]','click',b=>act[b.dataset.act]&&act[b.dataset.act]());
   on('[data-papel]','change',el=>{const mm=by('membros',el.dataset.papel);if(mm)save('membros',{...mm,papelAcesso:el.value},false)});
+  const pw=$('#pWho');if(pw)pw.onchange=()=>{if(pw.value)setPessoa(pw.value)};
   on('[data-medit]','click',b=>membroForm(by('membros',b.dataset.medit)));
   on('[data-read]','click',b=>{const n=by('notificacoes',b.dataset.read);save('notificacoes',{...n,lida:true},false)});
   on('[data-del]','click',b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar';return}const[c,id]=b.dataset.del.split(':');del(c,id)});
@@ -807,6 +808,25 @@ function vAdmin(){
   return `<h1>Administração</h1><div class="meta">Defina a função de acesso de cada pessoa</div>
   <div class="card scroll" style="padding:0;margin-top:16px"><table class="lt"><thead><tr><th>Nome</th><th>E-mail</th><th>Função de acesso</th></tr></thead><tbody>${S.membros.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>`<tr><td>${esc(m.nome)}</td><td>${esc(m.email)}</td><td><select data-papel="${esc(m.id)}" aria-label="Função">${Object.entries(PAP).map(([k,v])=>`<option value="${k}"${(m.papelAcesso||'operador')===k?' selected':''}>${v}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
   <div class="card" style="margin-top:16px"><h2>O que cada função pode fazer</h2><p class="small" style="margin:0"><b>Dono:</b> controle total; é o único que exclui a conta e transfere a propriedade.<br><b>Administrador:</b> gerencia pessoas, funções, todos os projetos e relatórios.<br><b>Gestor:</b> vê e edita os projetos e tarefas sob sua responsabilidade.<br><b>Operador:</b> cria projetos e tarefas e vê apenas o que participa.</p></div>`;
+}
+const setPessoa=v=>{setMe(v);conta.linked=true;const m=by('membros',v);if(m&&conta.id&&!m.contaId&&!S.membros.some(x=>x.contaId===conta.id))save('membros',{...m,contaId:conta.id},false);render();toast('Perfil: '+nm('membros',v))};
+const meusProjetos=()=>{const u=me();return u?S.projetos.filter(p=>p.status!=='excluido'&&(p.gestorId===u||(p.equipe||[]).includes(u)||etapasOf(p.id).some(e=>e.responsavelId===u||(e.colab||[]).includes(u)))):[]};
+async function sair(){if(!confirm('Sair do sistema neste navegador?'))return;try{localStorage.removeItem('perfil')}catch(e){}perfilMem='';try{const us=await window.claude?.use?.('user');await us?.signOut?.()}catch(e){}location.hash='';location.reload()}
+function vPerfil(){
+  const m=by('membros',me());
+  const escolha=`<label>Quem sou eu neste sistema<select id="pWho"><option value="">Escolha seu nome…</option>${S.membros.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(x=>`<option value="${esc(x.id)}"${x.id===me()?' selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>`;
+  if(!m)return `<h1>Perfil</h1><div class="card" style="margin-top:16px"><p>Você ainda não está identificado no sistema. Escolha seu nome abaixo.</p><div class="form">${escolha}</div></div>`;
+  return `<h1>Perfil</h1><div class="meta">Seus dados e acesso no sistema</div>
+  <div class="card" style="margin-top:16px"><span class="who" style="padding:0">${av(m.id)}<span><b style="font-size:16px">${esc(m.nome)}</b><br><span class="small">${esc(m.funcao||'')} · ${esc(nm('setores',m.setorId))}</span></span></span>
+  <p class="small" style="margin:12px 0 0">E-mail: <b>${esc(m.email||'—')}</b><br>Telefone: <b>${esc(m.telefone||'—')}</b><br>Função de acesso: <b>${esc(PAP[m.papelAcesso||'operador'])}</b><br>Projetos que participo: <b>${meusProjetos().length}</b></p>
+  <div class="tools" style="margin-top:12px"><button class="btn sec" data-medit="${esc(m.id)}">${IC.edit} Editar meus dados</button><a class="btn sec" href="#meus">Ver projetos que participo</a></div></div>
+  <div class="card" style="margin-top:16px"><h2>Trocar de pessoa</h2><p class="small" style="margin-top:0">Use só se o sistema reconheceu o nome errado.</p><div class="form">${escolha}</div></div>`;
+}
+function vMeus(){
+  if(!me())return `<h1>Projetos que participo</h1><div class="card empty" style="margin-top:16px">Escolha quem você é em <a href="#perfil">Perfil</a> para ver seus projetos.</div>`;
+  const L=meusProjetos();
+  return `<h1>Projetos que participo</h1><div class="meta">${L.length} projeto(s) em que você é gestor, integra a equipe ou tem tarefas</div>
+  <div class="card scroll" style="padding:0;margin-top:16px">${L.length?`<table class="lt"><thead><tr><th>Projeto</th><th>Empresa</th><th>Gestor</th><th>Situação</th><th>Prazo</th></tr></thead><tbody>${L.map(p=>`<tr class="click" data-go="p-${esc(p.id)}"><td><b>${esc(p.nome)}</b></td><td>${esc(nm('empresas',p.empresaId))}</td><td>${esc(nm('membros',p.gestorId))}</td><td><span class="tag" style="background:${isLate(p)?'#e2445c':ST[p.status]?.c}">${isLate(p)?'Atrasado':esc(ST[p.status]?.n)}</span></td><td>${fmt(p.inicio)} – ${fmt(p.fim)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty" style="padding:16px">Você ainda não participa de nenhum projeto.</div>'}</div>`;
 }
 function vAlertas(){
   const u=me();if(!u)return `<h1>Avisos</h1><div class="card empty" style="margin-top:16px">Escolha quem você é no ícone de perfil, no canto superior direito, para ver seus avisos.</div>`;
