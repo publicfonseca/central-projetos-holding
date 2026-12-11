@@ -226,12 +226,13 @@
           await sb.from('atividade').insert({ id: crypto.randomUUID(), membro_id: membroId, tipo: 'saida', quando: sin?.visto_em || new Date().toISOString() });
         }
       }
-      const { error } = await sb.from('atividade').insert({ id: crypto.randomUUID(), membro_id: membroId, tipo });
+      const dispositivo = tipo === 'entrada' ? (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ? 'Celular' : 'Web') : null;
+      const { error } = await sb.from('atividade').insert({ id: crypto.randomUUID(), membro_id: membroId, tipo, dispositivo });
       if (error) throw error;
     },
     async listar() {
       await ensureSession();
-      const { data, error } = await sb.from('atividade').select('membro_id,tipo,quando').order('quando', { ascending: false }).limit(500);
+      const { data, error } = await sb.from('atividade').select('membro_id,tipo,quando,dispositivo').order('quando', { ascending: false }).limit(500);
       if (error) throw error;
       return data;
     }

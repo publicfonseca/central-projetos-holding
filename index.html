@@ -401,8 +401,8 @@ async function carregarAtiv(){
 }
 function vAtividade(){
   if(ATIV===null){carregarAtiv();return '<h1>Atividade da equipe</h1><p class="small">Carregando…</p>'}
-  const linhas=ATIV.map(a=>`<tr><td>${esc(nm('membros',a.membro_id)||a.membro_id)}</td><td>${a.tipo==='entrada'?'Entrou':'Saiu'}</td><td>${esc(new Date(a.quando).toLocaleString('pt-BR'))}</td></tr>`).join('');
-  return `<div class="ph"><h1 style="flex:1">Atividade da equipe</h1><a class="btn sec" href="#equipe">Voltar</a></div><div class="meta">Entradas e saídas no sistema. Dono e administrador veem todos; o gestor vê quem participa dos seus projetos.</div><div class="card scroll" style="padding:0;margin-top:16px"><table class="lt"><thead><tr><th>Pessoa</th><th>Ação</th><th>Data e hora</th></tr></thead><tbody>${linhas||'<tr><td colspan="3">Nenhuma atividade registrada.</td></tr>'}</tbody></table></div>`;
+  const linhas=ATIV.map(a=>`<tr><td>${esc(nm('membros',a.membro_id)||a.membro_id)}</td><td>${a.tipo==='entrada'?'Entrou':'Saiu'}</td><td>${a.tipo==='entrada'?esc(a.dispositivo||'—'):'—'}</td><td>${esc(new Date(a.quando).toLocaleString('pt-BR'))}</td></tr>`).join('');
+  return `<div class="ph"><h1 style="flex:1">Atividade da equipe</h1><a class="btn sec" href="#equipe">Voltar</a></div><div class="meta">Entradas e saídas no sistema. Dono e administrador veem todos; o gestor vê quem participa dos seus projetos.</div><div class="card scroll" style="padding:0;margin-top:16px"><table class="lt"><thead><tr><th>Pessoa</th><th>Ação</th><th>Acesso</th><th>Data e hora</th></tr></thead><tbody>${linhas||'<tr><td colspan="4">Nenhuma atividade registrada.</td></tr>'}</tbody></table></div>`;
 }
 async function init(){
   const timer=setTimeout(()=>{if(loaded!==63){note='O servidor ainda não respondeu. Os dados aparecerão assim que a conexão voltar.';render()}},10000);
