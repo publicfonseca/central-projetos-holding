@@ -566,7 +566,7 @@ function vDash(){
   const headline=late.length?`${late.length} de ${ativos.length} projetos em andamento estão atrasados`:ativos.length?`Todos os ${ativos.length} projetos em andamento estão no prazo`:'Nenhum projeto em andamento';
   let list='';
   if(U.st){const es=E.filter(e=>e.status===U.st);list=`<div class="card" style="margin-bottom:16px"><div class="ph"><h2 style="margin:0;flex:1">Tarefas: ${esc(ST[U.st].n)}</h2><button class="btn sec sm" data-st="${U.st}">Limpar filtro</button></div><div class="scroll" style="margin-top:10px"><table class="lt"><thead><tr><th>Tarefa</th><th>Projeto</th><th>Responsável</th><th>Prazo</th></tr></thead><tbody>${es.map(e=>`<tr class="click" data-go="p-${esc(e.projetoId)}"><td>${esc(e.nome)}</td><td>${esc(nm('projetos',e.projetoId))}</td><td>${esc(nm('membros',e.responsavelId))}</td><td>${fmt(e.fim)} ${isLate(e)?'<span class="tag" style="background:#e2445c">atrasada</span>':''}</td></tr>`).join('')}</tbody></table></div></div>`}
-  return `<div class="ph"><h1 style="flex:1">${esc(headline)}</h1><button class="btn" data-act="newProj">${IC.plus} Novo projeto</button></div>
+  return `<div class="ph"><h1 style="flex:1">${esc(headline)}</h1><button class="btn sec" id="dashCsv" title="Baixa as tarefas do filtro atual em CSV (abre no Excel)">Exportar tarefas (CSV)</button> <button class="btn" data-act="newProj">${IC.plus} Novo projeto</button></div>
   <div class="meta">Painel da holding · ${esc(U.emp?nm('empresas',U.emp):'todas as empresas')} · atualizado em tempo real · clique nos gráficos para filtrar</div>
   <div class="fchips" style="margin-top:14px"><button class="fchip ${!U.emp?'on':''}" data-emp="">Todas as empresas</button>${emps.map(e=>`<button class="fchip ${U.emp===e.id?'on':''}" data-emp="${esc(e.id)}"><span class="dot" style="background:${esc(e.cor)}"></span>${esc(e.nome)}</button>`).join('')}</div>
   <div class="kpis">${K.map(k=>`<button class="kpi ${U.kpi===k[0]?'on':''}" style="--kc:${k[3]}" data-kpi="${k[0]}"><b>${k[2]}</b><span>${k[1]}</span></button>`).join('')}</div>
@@ -578,6 +578,16 @@ function vDash(){
   <div class="card"><h2>Prioridade dos projetos ativos</h2>${PK.map((k,i)=>`<div class="hb"><span class="nm">${PR[k].n}</span><div class="sbar" style="width:${prc[i]/Math.max(1,...prc)*100}%"><i style="width:100%;background:${PR[k].c}"></i></div><span class="n">${prc[i]}</span></div>`).join('')}</div>
   <div class="card"><h2>Atualizações recentes</h2>${feed.slice(0,6).map(f=>`<div class="feed" data-go="p-${esc(f.e.projetoId)}" style="cursor:pointer">${av(f.by)}<div><b>${esc(f.e.nome)}</b> · ${esc(f.txt)}<small>${esc(nm('projetos',f.e.projetoId))} · ${ago(f.t)}</small></div></div>`).join('')||'<p class="small">Nada ainda.</p>'}</div></div>
   <div class="card"><div class="ph"><h2 style="margin:0;flex:1">Cronograma dos projetos${kf?' · '+esc(kf[1].toLowerCase()):''}</h2>${kf?`<button class="btn sec sm" data-kpi="${kf[0]}">Mostrar todos</button>`:''}</div><div style="margin-top:12px">${gantt(TP.map(p=>({id:p.id,nome:p.nome,inicio:p.inicio,fim:p.fim,cor:isLate(p)?'#e2445c':p.status==='concluido'?'#00c875':by('empresas',p.empresaId)?.cor||'#579bfc',prog:projProg(p),go:'p-'+p.id})),[])}</div></div>`;
+}
+
+function exportDashCsv(){
+  const P=S.projetos.filter(p=>!U.emp||p.empresaId===U.emp),ids=new Set(P.map(p=>p.id));
+  const E=S.etapas.filter(e=>ids.has(e.projetoId)&&(!U.st||e.status===U.st));
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const linhas=[['Empresa','Projeto','Tarefa','Situação','Setor','Responsável','Prazo','Atrasada'].map(q).join(';')];
+  E.forEach(e=>{const pr=by('projetos',e.projetoId)||{};linhas.push([nm('empresas',pr.empresaId),pr.nome,e.nome,ST[e.status]?.n||e.status,nm('setores',e.setorId),nm('membros',e.responsavelId),e.fim||'',isLate(e)?'Sim':'Não'].map(q).join(';'))});
+  const blob=new Blob(['\ufeff'+linhas.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tarefas-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
 }
 
 /* ================= gantt ================= */
@@ -825,6 +835,7 @@ function bindAll(){
   const m=document.body,pid=route().startsWith('p-')?route().slice(2):'',p=by('projetos',pid);
   const on=(sel,ev,fn)=>m.querySelectorAll(sel).forEach(el=>el['on'+ev]=x=>fn(el,x));
   on('[data-emp]','click',b=>{U.emp=b.dataset.emp&&U.emp!==b.dataset.emp?b.dataset.emp:null;render()});
+  on('#dashCsv','click',()=>exportDashCsv());
   on('#atPeriodo','click',()=>{ATIV_PAINEL=!ATIV_PAINEL;render()});
   on('#atCancelar','click',()=>{ATIV_PAINEL=false;render()});
   on('#atOk','click',()=>{const di=document.getElementById('atIniD').value,fi=document.getElementById('atFimD').value;ATIV_FILTRO={ini:di?di+'T'+(document.getElementById('atIniH').value||'00:00'):'',fim:fi?fi+'T'+(document.getElementById('atFimH').value||'23:59'):''};ATIV_PAINEL=false;ATIV=null;render()});
