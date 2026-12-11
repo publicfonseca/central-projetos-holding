@@ -177,6 +177,11 @@
 
   /* ---------- atividade: entradas e saídas ---------- */
   const atividade = {
+    /* aparelho do integrante para receber avisos push (inatividade) */
+    async salvarPush(membroId, subscription) {
+      const { error } = await sb.from('push_inscricoes').upsert({ membro_id: membroId, subscription, updated_at: new Date().toISOString() });
+      if (error) throw error;
+    },
     /* batimento: a cada 60 s o sistema avisa que a pessoa está ativa; sem batimento por 10 min o servidor registra a saída */
     iniciarBatimento(membroId) {
       const bater = async () => {
