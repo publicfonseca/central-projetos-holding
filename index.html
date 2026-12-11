@@ -564,6 +564,7 @@ function vDash(){
   const TP=P.filter(p=>p.inicio&&p.fim&&(kf?kf[4](p):p.status!=='excluido')).sort((a,b)=>a.fim.localeCompare(b.fim));
   const feed=[];E.forEach(e=>(e.log||[]).slice(0,3).forEach(l=>feed.push({...l,e})));feed.sort((a,b)=>b.t-a.t);
   const headline=late.length?`${late.length} de ${ativos.length} projetos em andamento estão atrasados`:ativos.length?`Todos os ${ativos.length} projetos em andamento estão no prazo`:'Nenhum projeto em andamento';
+  const carga=S.membros.map(m=>({m,n:E.filter(e=>e.responsavelId===m.id&&isOpen(e)).length,late:E.filter(e=>e.responsavelId===m.id&&isLate(e)).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n),cmax=Math.max(1,...carga.map(x=>x.n));
   let list='';
   if(U.st){const es=E.filter(e=>e.status===U.st);list=`<div class="card" style="margin-bottom:16px"><div class="ph"><h2 style="margin:0;flex:1">Tarefas: ${esc(ST[U.st].n)}</h2><button class="btn sec sm" data-st="${U.st}">Limpar filtro</button></div><div class="scroll" style="margin-top:10px"><table class="lt"><thead><tr><th>Tarefa</th><th>Projeto</th><th>Responsável</th><th>Prazo</th></tr></thead><tbody>${es.map(e=>`<tr class="click" data-go="p-${esc(e.projetoId)}"><td>${esc(e.nome)}</td><td>${esc(nm('projetos',e.projetoId))}</td><td>${esc(nm('membros',e.responsavelId))}</td><td>${fmt(e.fim)} ${isLate(e)?'<span class="tag" style="background:#e2445c">atrasada</span>':''}</td></tr>`).join('')}</tbody></table></div></div>`}
   return `<div class="ph"><h1 style="flex:1">${esc(headline)}</h1><button class="btn sec" id="dashCsv" title="Baixa as tarefas do filtro atual em CSV (abre no Excel)">Exportar tarefas (CSV)</button> <button class="btn" data-act="newProj">${IC.plus} Novo projeto</button></div>
@@ -574,6 +575,7 @@ function vDash(){
   <div class="card"><h2>Tarefas por situação</h2><div class="donut"><svg viewBox="0 0 200 200">${arcs}<text x="100" y="100" text-anchor="middle" font-size="34" font-weight="700" fill="currentColor">${U.st?cnt[SK.indexOf(U.st)]:E.length}</text><text x="100" y="124" text-anchor="middle" font-size="13" fill="currentColor" opacity=".6">${U.st?esc(ST[U.st].n):'tarefas'}</text></svg><div class="dl">${SK.map((k,i)=>`<button data-st="${k}" class="${U.st===k?'on':''}"><span><i class="dot" style="background:${ST[k].c}"></i> ${ST[k].n}</span><b>${cnt[i]}</b></button>`).join('')}</div></div></div></div>
   ${list}
   <div class="card" style="margin-bottom:16px"><h2>Setorização: tarefas de cada setor por situação</h2>${secs.map(({s,es})=>`<div class="hb"><span class="nm">${esc(s.nome)}</span><div class="sbar" style="width:${es.length/smax*100}%">${SK.map(k=>{const n=es.filter(e=>e.status===k).length;return n?`<i style="width:${n/es.length*100}%;background:${ST[k].c};opacity:${U.st&&U.st!==k?.25:1}" title="${ST[k].n}: ${n}"></i>`:''}).join('')}</div><span class="n">${es.length}</span></div>`).join('')||'<p class="small">Sem tarefas com setor.</p>'}<div class="legend">${SK.map(k=>`<span><i class="dot" style="background:${ST[k].c}"></i>${ST[k].n}</span>`).join('')}</div></div>
+  <div class="card" style="margin-bottom:16px"><h2>Carga da equipe: tarefas em aberto por pessoa</h2>${carga.map(x=>`<div class="hb"><span class="nm">${av(x.m.id)} ${esc(x.m.nome)}</span><div class="sbar" style="width:${x.n/cmax*100}%"><i style="width:100%;background:${x.late?'#e2445c':'#579bfc'}"></i></div><span class="n">${x.n}${x.late?' · '+x.late+' atrasada(s)':''}</span></div>`).join('')||'<p class="small">Nenhuma tarefa em aberto.</p>'}<div class="legend"><span>Vermelho = há tarefas atrasadas com essa pessoa</span></div></div>
   <div class="g3"><div class="card"><h2>Orçamento por empresa</h2>${bud.map(b=>`<div style="margin-bottom:12px"><div class="ph small"><b style="color:var(--ink);flex:1">${esc(b.e.nome)}</b>${money(b.uso)} de ${money(b.prev)}</div><div class="prog" style="margin-top:6px;height:10px"><b style="width:${Math.min(100,b.uso/bmax*100)}%;background:${b.prev&&b.uso>b.prev?'#e2445c':'#579bfc'}"></b><i style="left:${b.prev/bmax*100}%" title="Orçamento previsto"></i></div></div>`).join('')}<div class="legend"><span>Barra = soma das tarefas · traço vermelho = previsto do projeto</span></div></div>
   <div class="card"><h2>Prioridade dos projetos ativos</h2>${PK.map((k,i)=>`<div class="hb"><span class="nm">${PR[k].n}</span><div class="sbar" style="width:${prc[i]/Math.max(1,...prc)*100}%"><i style="width:100%;background:${PR[k].c}"></i></div><span class="n">${prc[i]}</span></div>`).join('')}</div>
   <div class="card"><h2>Atualizações recentes</h2>${feed.slice(0,6).map(f=>`<div class="feed" data-go="p-${esc(f.e.projetoId)}" style="cursor:pointer">${av(f.by)}<div><b>${esc(f.e.nome)}</b> · ${esc(f.txt)}<small>${esc(nm('projetos',f.e.projetoId))} · ${ago(f.t)}</small></div></div>`).join('')||'<p class="small">Nada ainda.</p>'}</div></div>
@@ -628,7 +630,7 @@ function vProjeto(id){
   <div class="vtabs">${tabs.map(([k,lb])=>`<button data-tab="${k}" class="${U.ptab===k?'on':''}">${lb}</button>`).join('')}</div>${view(p,E)}`;
 }
 function boardTools(p,withGroup=true){
-  return `<div class="tools"><button class="btn" data-act="newEtapa">${IC.plus} Nova tarefa</button>
+  return `<div class="tools"><button class="btn" data-act="newEtapa">${IC.plus} Nova tarefa</button> <button class="btn sec" id="dupProj" title="Cria uma cópia do projeto com as tarefas, zeradas para planejamento">Duplicar como modelo</button>
   <label class="tb tsearch">${IC.srch}<input id="bq" class="keep" placeholder="Pesquisar" value="${esc(U.q)}" style="width:130px"></label>
   <button class="tb ${U.pessoa?'on':''}" id="bPessoa">${IC.user} ${U.pessoa?esc(nm('membros',U.pessoa).split(' ')[0]):'Pessoa'}</button>
   <label class="tb ${U.fst?'on':''}">${IC.filt}<select id="bSt"><option value="">Filtro: todas</option>${SK.map(k=>`<option value="${k}"${U.fst===k?' selected':''}>${ST[k].n}</option>`).join('')}<option value="atrasado"${U.fst==='atrasado'?' selected':''}>Atrasadas</option></select></label>
@@ -831,11 +833,27 @@ async function removeFile(aid){
 }
 
 /* ================= ligações de eventos ================= */
+function notificarMencoes(texto,pid){
+  const p=by('projetos',pid),autor=nm('membros',me());
+  S.membros.forEach(m=>{
+    if(!m.nome||m.id===me())return;
+    const primeiro=m.nome.trim().split(/\s+/)[0],re=new RegExp('@'+primeiro.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\w])','i');
+    if(re.test(texto))notify(m.id,`${autor} mencionou você em ${p?.nome||'um projeto'}: "${texto.slice(0,120)}"`,pid,null,true);
+  });
+}
+
 function bindAll(){
   const m=document.body,pid=route().startsWith('p-')?route().slice(2):'',p=by('projetos',pid);
   const on=(sel,ev,fn)=>m.querySelectorAll(sel).forEach(el=>el['on'+ev]=x=>fn(el,x));
   on('[data-emp]','click',b=>{U.emp=b.dataset.emp&&U.emp!==b.dataset.emp?b.dataset.emp:null;render()});
   on('#dashCsv','click',()=>exportDashCsv());
+  on('#dupProj','click',async()=>{
+    const src=by('projetos',pid);if(!src)return;
+    const np={...src,id:uid(),nome:src.nome+' (cópia)'};
+    await save('projetos',np);
+    for(const e of S.etapas.filter(x=>x.projetoId===src.id))await save('etapas',{...e,id:uid(),projetoId:np.id,status:'planejamento',log:[]});
+    toast('Projeto duplicado');location.hash='#p-'+np.id;
+  });
   on('#atPeriodo','click',()=>{ATIV_PAINEL=!ATIV_PAINEL;render()});
   on('#atCancelar','click',()=>{ATIV_PAINEL=false;render()});
   on('#atOk','click',()=>{const di=document.getElementById('atIniD').value,fi=document.getElementById('atFimD').value;ATIV_FILTRO={ini:di?di+'T'+(document.getElementById('atIniH').value||'00:00'):'',fim:fi?fi+'T'+(document.getElementById('atFimH').value||'23:59'):''};ATIV_PAINEL=false;ATIV=null;render()});
@@ -920,7 +938,7 @@ const upr=$('#updP');if(upr)upr.oninput=()=>$('#updPV').textContent=upr.value+'%
   const pn=$('#pNotas');if(pn)pn.onchange=()=>{pn.blur();save('projetos',{...p,notas:pn.value});toast('Notas salvas')};
   on('[data-medit-msg]','click',b=>{const m=msgs.find(x=>x.id===b.dataset.meditMsg);if(!m||!db)return;modal('Editar mensagem',`<label class="full">Mensagem<textarea name="texto" required>${esc(m.texto)}</textarea></label>`,async d=>{const t=String(d.texto||'').trim();if(!t)throw new Error('a mensagem não pode ficar vazia');await db.collection('salas/'+msgPid+'/msgs').doc(m.id).update({texto:t,editadaEm:Date.now()});toast('Mensagem editada')})});
   on('[data-mdel]','click',async b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar';return}try{await db.collection('salas/'+msgPid+'/msgs').doc(b.dataset.mdel).delete();toast('Mensagem excluída')}catch(err){toast('Não foi possível excluir')}});
-  const cf=$('#chatF');if(cf)cf.onsubmit=async e=>{e.preventDefault();const i=$('#chatI'),t=i.value.trim();if(!t)return;const msg={autorId:me(),texto:t,t:Date.now()};i.value='';
+  const cf=$('#chatF');if(cf)cf.onsubmit=async e=>{e.preventDefault();const i=$('#chatI'),t=i.value.trim();if(!t)return;const msg={autorId:me(),texto:t,t:Date.now()};i.value='';notificarMencoes(t,msgPid);
     if(db){try{await db.collection('salas/'+msgPid+'/msgs').add(msg)}catch(err){const sem=err.code==='42501'||/row-level|policy/i.test(err.message||'');toast(sem?'Sua conta não está cadastrada na Equipe com este e-mail':'Mensagem não enviada: '+(err.message||'erro'));i.value=t}}else{msgs.push(msg);try{localStorage.setItem('gp-msg-'+msgPid,JSON.stringify(msgs))}catch(x){}const b=$('#msgs');b.innerHTML=msgsHTML();b.scrollTop=b.scrollHeight}};
 }
 
