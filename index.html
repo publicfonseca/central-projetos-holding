@@ -356,9 +356,11 @@ async function init(){
 /* ================= navegação ================= */
 const route=()=>(location.hash||'#inicio').slice(1);
 const NAV=[['inicio','Painel','home'],['projetos','Projetos','proj'],['equipe','Equipe','eq'],['cadastros','Cadastros','cad'],['alertas','Avisos','bell']];
+const PAP={owner:'Dono',admin:'Administrador',gestor:'Gestor',operador:'Operador'};
+const isAdm=()=>['owner','admin'].includes(by('membros',me())?.papelAcesso);
 function drawChrome(){
   const r=route(),cur=r.startsWith('p-')?'projetos':r,u=me(),unread=S.notificacoes.filter(n=>n.membroId===u&&!n.lida).length;
-  const h=NAV.map(([k,l,i])=>`<a href="#${k}" class="${cur===k?'on':''}">${IC[i]}<span>${l}</span></a>`).join('');
+  const h=(isAdm()?[...NAV.slice(0,4),['admin','Admin','cad'],NAV[4]]:NAV).map(([k,l,i])=>`<a href="#${k}" class="${cur===k?'on':''}">${IC[i]}<span>${l}</span></a>`).join('');
   $('#rail').innerHTML=h;$('#bnav').innerHTML=h;
   $('#bell').innerHTML=IC.bell+(unread?`<span class="cnt">${unread}</span>`:'');
   $('#meBtn').innerHTML=u?av(u):av('');
@@ -388,7 +390,7 @@ function render(){
   syncMsgs(r.startsWith('p-')?r.slice(2):null);
   if(mode==='carregando'&&!S.projetos.length){m.innerHTML=`<p class="small">${esc(note||'Carregando dados do servidor…')}</p>`;return}
   const top=(note?`<div class="note">${esc(note)}</div>`:'')+(mode==='local'?`<div class="note">Modo local: os dados ficam só neste navegador. Abra pelo link do sistema, com sua conta, para gravar no servidor.</div>`:'')+(!me()&&S.membros.length?`<div class="note">Escolha quem você é no ícone de perfil, no canto superior direito, para registrar atualizações, anexos e mensagens no seu nome.</div>`:'');
-  const v=r.startsWith('p-')?vProjeto(r.slice(2)):({inicio:vDash,projetos:vProjetos,equipe:vEquipe,cadastros:vCad,alertas:vAlertas}[r]||vDash)();
+  const v=r.startsWith('p-')?vProjeto(r.slice(2)):({inicio:vDash,projetos:vProjetos,equipe:vEquipe,cadastros:vCad,admin:vAdmin,alertas:vAlertas}[r]||vDash)();
   const sx=m.querySelector('.tblw')?[...m.querySelectorAll('.tblw')].map(x=>x.scrollLeft):[];
   m.innerHTML=top+v;
   m.querySelectorAll('.tblw').forEach((x,i)=>x.scrollLeft=sx[i]||0);
@@ -775,6 +777,7 @@ const upr=$('#updP');if(upr)upr.oninput=()=>$('#updPV').textContent=upr.value+'%
     readAll:async()=>{for(const n of S.notificacoes.filter(n=>n.membroId===me()&&!n.lida))await save('notificacoes',{...n,lida:true},false)},
     perm:async()=>{try{const r=await Notification.requestPermission();toast(r==='granted'?'Avisos ativados neste aparelho':'O navegador não permitiu avisos aqui')}catch(e){toast('Este navegador não permite avisos nesta janela')}}};
   on('[data-act]','click',b=>act[b.dataset.act]&&act[b.dataset.act]());
+  on('[data-papel]','change',el=>{const mm=by('membros',el.dataset.papel);if(mm)save('membros',{...mm,papelAcesso:el.value},false)});
   on('[data-medit]','click',b=>membroForm(by('membros',b.dataset.medit)));
   on('[data-read]','click',b=>{const n=by('notificacoes',b.dataset.read);save('notificacoes',{...n,lida:true},false)});
   on('[data-del]','click',b=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar';return}const[c,id]=b.dataset.del.split(':');del(c,id)});
@@ -798,6 +801,12 @@ function vCad(){
   <form class="tools" id="fSetN" style="margin-top:12px"><input class="tb tsearch" name="n" placeholder="Novo setor" required style="flex:1"><button class="btn">Adicionar</button></form></div></div>
   ${(conta.canEdit||mode==='local')&&(S.empresas.some(isEx)||S.membros.some(isEx)||S.projetos.some(isEx))?`<div class="card" style="border-color:#e2445c"><h2>Preparar para uso real</h2><p class="small" style="margin-top:0">Remove as empresas, setores, pessoas, projetos, tarefas e avisos de exemplo. Os cadastros feitos por você ficam intactos. Esta ação não pode ser desfeita.</p><button class="btn" style="background:#e2445c" data-act="unseed">Remover dados de exemplo</button></div>`:''}
   <div class="card" style="margin-top:16px"><h2>Acesso da equipe</h2><p class="small" style="margin-top:0">Cadastre cada pessoa em Equipe com o mesmo e-mail da conta que ela usa para entrar. Ao abrir o link, o sistema a identifica sozinho. Quem não for reconhecido escolhe o próprio nome no ícone de perfil uma vez, e a conta fica vinculada.</p></div>`;
+}
+function vAdmin(){
+  if(!isAdm())return `<h1>Administração</h1><div class="card empty" style="margin-top:16px">Somente o Dono e os Administradores acessam esta área.</div>`;
+  return `<h1>Administração</h1><div class="meta">Defina a função de acesso de cada pessoa</div>
+  <div class="card scroll" style="padding:0;margin-top:16px"><table class="lt"><thead><tr><th>Nome</th><th>E-mail</th><th>Função de acesso</th></tr></thead><tbody>${S.membros.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>`<tr><td>${esc(m.nome)}</td><td>${esc(m.email)}</td><td><select data-papel="${esc(m.id)}" aria-label="Função">${Object.entries(PAP).map(([k,v])=>`<option value="${k}"${(m.papelAcesso||'operador')===k?' selected':''}>${v}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
+  <div class="card" style="margin-top:16px"><h2>O que cada função pode fazer</h2><p class="small" style="margin:0"><b>Dono:</b> controle total; é o único que exclui a conta e transfere a propriedade.<br><b>Administrador:</b> gerencia pessoas, funções, todos os projetos e relatórios.<br><b>Gestor:</b> vê e edita os projetos e tarefas sob sua responsabilidade.<br><b>Operador:</b> cria projetos e tarefas e vê apenas o que participa.</p></div>`;
 }
 function vAlertas(){
   const u=me();if(!u)return `<h1>Avisos</h1><div class="card empty" style="margin-top:16px">Escolha quem você é no ícone de perfil, no canto superior direito, para ver seus avisos.</div>`;
@@ -843,8 +852,8 @@ function membroForm(m,after){
   <label>Função<input name="funcao" value="${esc(m.funcao)}"></label>
   <label>Setor<select name="setorId">${opts('setores',m.setorId,'—')}</select></label>
   <label>E-mail<input type="email" name="email" value="${esc(m.email)}"></label>
-  <label>Telefone (WhatsApp)<input type="tel" name="telefone" value="${esc(m.telefone)}" placeholder="(11) 90000-0000"></label>`,
-  async d=>{await save('membros',{...m,nome:d.nome,funcao:d.funcao,setorId:d.setorId,email:d.email,telefone:d.telefone},false);toast('Pessoa salva');after&&after(m.id)},
+  <label>Telefone (WhatsApp)<input type="tel" name="telefone" value="${esc(m.telefone)}" placeholder="(11) 90000-0000"></label>${isAdm()?`<label>Função de acesso<select name="papelAcesso">${Object.entries(PAP).map(([k,v])=>`<option value="${k}"${(m.papelAcesso||'operador')===k?' selected':''}>${v}</option>`).join('')}</select></label>`:''}`,
+  async d=>{await save('membros',{...m,nome:d.nome,funcao:d.funcao,setorId:d.setorId,email:d.email,telefone:d.telefone,...(d.papelAcesso?{papelAcesso:d.papelAcesso}:{})},false);toast('Pessoa salva');after&&after(m.id)},
   m.nome?`<button type="button" class="btn sec" id="delM">Remover</button>`:'');
   const b=$('#delM');if(b)b.onclick=async()=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar';return}await del('membros',m.id);close()};
 }
