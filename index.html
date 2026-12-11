@@ -865,16 +865,18 @@ function projForm(p){
   const sync=()=>{const sel=[...document.querySelectorAll('#mf [name=setores]:checked')].map(x=>x.value);document.querySelectorAll('#mf [name=equipe]').forEach(cb=>{const lb=cb.closest('label'),ok=sel.includes(lb.dataset.setor);lb.hidden=!ok;if(!ok)cb.checked=false})};document.querySelectorAll('#mf [name=setores]').forEach(c=>c.onchange=sync);sync();
   const b=$('#delP');if(b)b.onclick=async()=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar exclusão';return}await save('projetos',{...p,status:'excluido'});close();toast('Projeto marcado como excluído')};
 }
+const foneMask=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,11);if(d.length<=2)return d?'('+d:'';if(d.length<=6)return '('+d.slice(0,2)+') '+d.slice(2);if(d.length<=10)return '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6);return '('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7)};
 function membroForm(m,after){
   m=m||{id:uid()};
   const close=modal(m.nome?'Editar pessoa':'Nova pessoa',`
   <label class="full">Nome<input name="nome" required value="${esc(m.nome)}"></label>
   <label>Função<input name="funcao" value="${esc(m.funcao)}"></label>
   <label>Setor<select name="setorId">${opts('setores',m.setorId,'—')}</select></label>
-  <label>E-mail<input type="email" name="email" value="${esc(m.email)}"></label>
-  <label>Telefone (WhatsApp)<input type="tel" name="telefone" value="${esc(m.telefone)}" placeholder="(11) 90000-0000"></label>${isAdm()?`<label>Função de acesso<select name="papelAcesso">${Object.entries(PAP).map(([k,v])=>`<option value="${k}"${(m.papelAcesso||'operador')===k?' selected':''}>${v}</option>`).join('')}</select></label>`:''}`,
-  async d=>{await save('membros',{...m,nome:d.nome,funcao:d.funcao,setorId:d.setorId,email:d.email,telefone:d.telefone,...(d.papelAcesso?{papelAcesso:d.papelAcesso}:{})},false);toast('Pessoa salva');after&&after(m.id)},
+  <label>E-mail *<input type="email" name="email" required value="${esc(m.email)}"></label>
+  <label>Telefone (WhatsApp) *<input type="tel" name="telefone" required inputmode="numeric" maxlength="15" value="${esc(m.telefone)}" placeholder="(XX) XXXXX-XXXX"></label>${isAdm()?`<label>Função de acesso<select name="papelAcesso">${Object.entries(PAP).map(([k,v])=>`<option value="${k}"${(m.papelAcesso||'operador')===k?' selected':''}>${v}</option>`).join('')}</select></label>`:''}`,
+  async d=>{const em=String(d.email||'').trim().toLowerCase(),tel=String(d.telefone||'').replace(/\D/g,'');if(tel.length!==11)throw new Error('o telefone precisa ter 11 números: (XX) XXXXX-XXXX');if(S.membros.some(x=>x.id!==m.id&&String(x.email||'').trim().toLowerCase()===em))throw new Error('já existe uma pessoa com este e-mail');if(S.membros.some(x=>x.id!==m.id&&String(x.telefone||'').replace(/\D/g,'')===tel))throw new Error('já existe uma pessoa com este telefone');await save('membros',{...m,nome:d.nome,funcao:d.funcao,setorId:d.setorId,email:em,telefone:foneMask(tel),...(d.papelAcesso?{papelAcesso:d.papelAcesso}:{})},false);toast('Pessoa salva');after&&after(m.id)},
   (m.nome&&isAdm()&&m.email&&S.membros.some(x=>x.id===m.id)?`<button type="button" class="btn sec" id="convM">Enviar convite</button>`:'')+(m.nome?`<button type="button" class="btn sec" id="delM">Remover</button>`:''));
+  const fone=$('#mf input[name=telefone]');if(fone)fone.oninput=()=>{fone.value=foneMask(fone.value)};
   const b=$('#delM');if(b)b.onclick=async()=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar';return}await del('membros',m.id);close()};
   const cv=$('#convM');if(cv)cv.onclick=async()=>{const u=await window.claude?.use?.('user');if(!u?.convidar){toast('O convite é enviado pelo site publicado');return}cv.disabled=true;try{const r=await u.convidar(m.email,m.id);toast(r.jaTemAcesso?'Esta pessoa já tem acesso: use o link de login':'Convite enviado para '+m.email)}catch(e){toast(e.message||'Não foi possível enviar o convite')}finally{cv.disabled=false}};
 }
