@@ -1,4 +1,4 @@
-# Central de Projetos (holding)
+# Projects
 
 Site estático publicado no Netlify. Dados no Supabase (projeto central-projetos-holding, região sa-east-1).
 

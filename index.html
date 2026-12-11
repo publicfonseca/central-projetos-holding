@@ -10,13 +10,13 @@
 <meta name="apple-mobile-web-app-title" content="Projects">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<meta name="claude:search" content="Sistema corporativo de gestão de projetos para um grupo de empresas, no estilo de quadro de trabalho: tarefas em grupos com colunas coloridas de status e prioridade, responsável, prazo, notas, orçamento, arquivos, cronograma e última atualização. Tem visões de quadro, kanban, cronograma tipo Gantt, metas com prazos, arquivos por participante e setor, sala de reunião e painel executivo da holding. Parecido com Monday, Asana ou um PMO corporativo.">
+<meta name="claude:search" content="Sistema corporativo de gestão de projetos para um grupo de empresas, no estilo de quadro de trabalho: tarefas em grupos com colunas coloridas de status e prioridade, responsável, prazo, notas, orçamento, arquivos, cronograma e última atualização. Tem visões de quadro, kanban, cronograma tipo Gantt, metas com prazos, arquivos por participante e setor, sala de reunião e painel executivo do grupo. Parecido com Monday, Asana ou um PMO corporativo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: corporate work OS — quiet chrome, loud status colour, dense but airy rows.
    IDEA: the work board: groups of tasks as coloured bands, every cell a decision.
-   PICTURE: the board itself — status/priority cells, cronograma pills, summary rows; executive panel for the holding.
+   PICTURE: the board itself — status/priority cells, cronograma pills, summary rows; executive panel for the company group.
    COLOUR and TYPE: white panels on cool grey, primary blue #0073ea, status palette; Figtree.
    LAYOUT: icon rail + workspace tree + board; drawer for item detail; bottom bar and off-canvas tree on phones. */
 :root{color-scheme:light dark;
@@ -382,10 +382,12 @@ async function del(col,id){
   render();
 }
 function persist(){try{localStorage.setItem('gp-local',JSON.stringify(S))}catch(e){}}
+let CFG=null,cfgApi=null;
 async function init(){
   const timer=setTimeout(()=>{if(loaded!==63){note='O servidor ainda não respondeu. Os dados aparecerão assim que a conexão voltar.';render()}},10000);
   try{db=await window.claude?.use?.('db')}catch(e){db=null}
   try{assets=await window.claude?.use?.('assets')}catch(e){assets=null}
+  try{cfgApi=await window.claude?.use?.('config');CFG=await cfgApi.get()}catch(e){CFG=null}
   try{const us=await window.claude?.use?.('user');if(us){const v=await us.me();conta={id:v.id,email:v.email,canEdit:!!(v.canEdit||v.isOwner),linked:false}}}catch(e){}
   if(!db){clearTimeout(timer);mode='local';try{Object.assign(S,JSON.parse(localStorage.getItem('gp-local')||'{}'))}catch(e){}render();return}
   mode='servidor';
@@ -410,7 +412,7 @@ function drawChrome(){
   const pid=r.startsWith('p-')?r.slice(2):'';
   $('#side').innerHTML=`<h4>Área de trabalho <button class="ib" style="width:26px;height:26px" data-act="newProj" title="Novo projeto">${IC.plus}</button></h4>
   <input class="tb tsearch" id="pf" placeholder="Filtrar projetos" value="${esc(U.pf)}" style="width:100%;margin:0 0 6px">
-  <a class="pj ${r==='inicio'?'on':''}" href="#inicio" style="padding-left:8px">${IC.home}<span>Painel da holding</span></a>
+  <a class="pj ${r==='inicio'?'on':''}" href="#inicio" style="padding-left:8px">${IC.home}<span>Painel</span></a>
   <a class="pj ${r==='projetos'?'on':''}" href="#projetos" style="padding-left:8px">${IC.proj}<span>Todos os projetos</span></a>
   <h4>Empresas</h4>${S.empresas.map(e=>{const ps=S.projetos.filter(p=>p.empresaId===e.id&&p.status!=='excluido'&&(!U.pf||p.nome.toLowerCase().includes(U.pf.toLowerCase())));const open=U.sideOpen[e.id]!==false;
     return `<button class="co" data-side="${esc(e.id)}">${open?IC.down:IC.right}<span class="dot" style="background:${esc(e.cor)}"></span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.nome)}</span><span class="small">${ps.length}</span></button>${open?ps.map(p=>`<a class="pj ${pid===p.id?'on':''}" href="#p-${esc(p.id)}"><span class="dot" style="background:${isLate(p)?'#e2445c':ST[p.status]?.c||'#999'}"></span><span>${esc(p.nome)}</span></a>`).join(''):''}`}).join('')||'<p class="small" style="padding:0 8px">Cadastre empresas em Cadastros.</p>'}`;
@@ -423,13 +425,35 @@ $('#meBtn').onclick=e=>pop(e.currentTarget,`<div class="small" style="padding:4p
 addEventListener('hashchange',()=>{U.ptab='quadro';U.drawer=null;$('#shell').classList.remove('sbopen');render();scrollTo(0,0)});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#q').focus()}if(e.key==='Escape'){closePop();if(U.drawer){U.drawer=null;render()}}});
 
+const setupPendente=()=>!!CFG&&!CFG.configurada&&mode==='servidor'&&isAdm();
+function brandar(){if(!CFG||!CFG.configurada)return;const l=$('.logo');if(l)l.innerHTML=`<img src="${esc(CFG.logo_url||'/icons/icon-192.png')}" alt="" width="28" height="28" style="border-radius:8px;flex:none;object-fit:contain"><span>${esc(CFG.nome||'Projects')}</span>`}
+function vSetup(){return `<div style="max-width:560px;margin:24px auto"><h1>Configuração inicial</h1><div class="meta">Informe os dados da empresa que usa o sistema. Eles aparecem no topo do sistema.</div>
+<form id="cfgForm" class="card form" style="margin-top:16px">
+<label>Nome da empresa<input name="nome" required value="${esc(CFG.nome||'')}"></label>
+<label>Endereço<input name="endereco" required value="${esc(CFG.endereco||'')}"></label>
+<label>Logomarca (PNG ou JPG)<input name="logo" type="file" accept="image/*"></label>
+<div class="small" id="cfgMsg"></div>
+<button class="btn" type="submit" style="margin-top:12px">Salvar e começar</button></form></div>`}
+async function salvarConfig(e){
+  e.preventDefault();const f=e.target,msg=$('#cfgMsg'),btn=f.querySelector('button');
+  btn.disabled=true;msg.textContent='Salvando…';
+  try{
+    let logo_url=CFG.logo_url||'';
+    const file=f.logo.files[0];
+    if(file)logo_url=await cfgApi.uploadLogo(file);
+    CFG=await cfgApi.save({nome:f.nome.value.trim(),endereco:f.endereco.value.trim(),logo_url,configurada:true});
+    render();
+  }catch(err){msg.textContent='Não foi possível salvar: '+(err.message||err);btn.disabled=false}
+}
 function render(){
   const ae=document.activeElement;
   if(ae&&ae.matches&&ae.matches('.cin,.ta,.title,#chatI,.keep')){pending=true;return}
   pending=false;
   autoIdent();
   drawChrome();
+  brandar();
   const r=route(),m=$('#main');
+  if(setupPendente()){m.innerHTML=vSetup();$('#cfgForm').onsubmit=salvarConfig;return}
   syncMsgs(r.startsWith('p-')?r.slice(2):null);
   if(mode==='carregando'&&!S.projetos.length){m.innerHTML=`<p class="small">${esc(note||'Carregando dados do servidor…')}</p>`;return}
   const top=(note?`<div class="note">${esc(note)}</div>`:'')+(mode==='local'?`<div class="note">Modo local: os dados ficam só neste navegador. Abra pelo link do sistema, com sua conta, para gravar no servidor.</div>`:'')+(!me()&&S.membros.length?`<div class="note">Escolha quem você é no ícone de perfil, no canto superior direito, para registrar atualizações, anexos e mensagens no seu nome.</div>`:'');
@@ -481,7 +505,7 @@ async function newEtapa(pid,preset={}){
   logp(e,'Tarefa criada');await save('etapas',e);return e;
 }
 
-/* ================= painel da holding ================= */
+/* ================= painel ================= */
 const grpOf=p=>p.status==='excluido'?'excl':p.status==='concluido'?'conc':isLate(p)?'atr':'ok';
 function vDash(){
   if(!S.projetos.length&&!S.empresas.length)return `<h1>Bem-vindo ao Projects</h1><div class="meta">Ainda não há dados no servidor.</div><div class="card" style="margin-top:16px"><p>Comece cadastrando empresas, setores e equipe, ou carregue um exemplo completo para conhecer o sistema.</p><div class="tools">${conta.canEdit||mode==='local'?'<button class="btn sec" data-act="seed">Carregar dados de exemplo</button>':''}<a class="btn" href="#cadastros">Começar pelos cadastros</a></div></div>`;
@@ -506,7 +530,7 @@ function vDash(){
   let list='';
   if(U.st){const es=E.filter(e=>e.status===U.st);list=`<div class="card" style="margin-bottom:16px"><div class="ph"><h2 style="margin:0;flex:1">Tarefas: ${esc(ST[U.st].n)}</h2><button class="btn sec sm" data-st="${U.st}">Limpar filtro</button></div><div class="scroll" style="margin-top:10px"><table class="lt"><thead><tr><th>Tarefa</th><th>Projeto</th><th>Responsável</th><th>Prazo</th></tr></thead><tbody>${es.map(e=>`<tr class="click" data-go="p-${esc(e.projetoId)}"><td>${esc(e.nome)}</td><td>${esc(nm('projetos',e.projetoId))}</td><td>${esc(nm('membros',e.responsavelId))}</td><td>${fmt(e.fim)} ${isLate(e)?'<span class="tag" style="background:#e2445c">atrasada</span>':''}</td></tr>`).join('')}</tbody></table></div></div>`}
   return `<div class="ph"><h1 style="flex:1">${esc(headline)}</h1><button class="btn" data-act="newProj">${IC.plus} Novo projeto</button></div>
-  <div class="meta">Painel da holding · ${esc(U.emp?nm('empresas',U.emp):'todas as empresas')} · atualizado em tempo real · clique nos gráficos para filtrar</div>
+  <div class="meta">Painel · ${esc(U.emp?nm('empresas',U.emp):'todas as empresas')} · atualizado em tempo real · clique nos gráficos para filtrar</div>
   <div class="fchips" style="margin-top:14px"><button class="fchip ${!U.emp?'on':''}" data-emp="">Todas as empresas</button>${emps.map(e=>`<button class="fchip ${U.emp===e.id?'on':''}" data-emp="${esc(e.id)}"><span class="dot" style="background:${esc(e.cor)}"></span>${esc(e.nome)}</button>`).join('')}</div>
   <div class="kpis">${K.map(k=>`<button class="kpi ${U.kpi===k[0]?'on':''}" style="--kc:${k[3]}" data-kpi="${k[0]}"><b>${k[2]}</b><span>${k[1]}</span></button>`).join('')}</div>
   <div class="g2"><div class="card"><h2>Projetos por empresa</h2>${coRows||'<p class="small">Nenhuma empresa.</p>'}<div class="legend">${G.map(g=>`<span><i class="dot" style="background:${g[2]}"></i>${g[1]}</span>`).join('')}</div></div>
@@ -854,7 +878,7 @@ function vEquipe(){
   <div class="card scroll" style="padding:0;margin-top:16px"><table class="lt"><thead><tr><th>Nome</th><th>Função</th><th>Setor</th><th>E-mail</th><th>Telefone</th><th>Tarefas ativas</th><th>No prazo</th><th></th></tr></thead><tbody>${S.membros.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>{const mine=S.etapas.filter(e=>e.responsavelId===m.id),done=mine.filter(e=>e.status==='concluido'),onT=done.filter(x=>!x.concluidoEm||x.concluidoEm<=x.fim).length;return `<tr><td><span class="who" style="padding:0;color:var(--ink)">${av(m.id)}<b>${esc(m.nome)}</b></span></td><td>${esc(m.funcao)}</td><td>${esc(nm('setores',m.setorId))}</td><td>${esc(m.email)}</td><td style="white-space:nowrap">${esc(m.telefone)}</td><td>${mine.filter(isOpen).length}</td><td>${done.length?Math.round(onT/done.length*100)+'%':'—'}</td><td><button class="btn sec sm" data-medit="${esc(m.id)}">Editar</button></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">Ninguém cadastrado.</td></tr>'}</tbody></table></div>`;
 }
 function vCad(){
-  return `<h1>Cadastros</h1><div class="meta">Empresas da holding e setores reutilizáveis em qualquer projeto</div><div class="g2" style="margin-top:16px">
+  return `<h1>Cadastros</h1><div class="meta">Empresas e setores reutilizáveis em qualquer projeto</div><div class="g2" style="margin-top:16px">
   <div class="card"><h2>Empresas</h2>${S.empresas.map(e=>`<div class="frow"><span class="dot" style="background:${esc(e.cor)};width:14px;height:14px"></span><b style="flex:1">${esc(e.nome)}</b><span class="small">${S.projetos.filter(p=>p.empresaId===e.id).length} projetos</span><button class="btn sec sm" data-del="empresas:${esc(e.id)}">Remover</button></div>`).join('')}
   <form class="tools" id="fEmpN" style="margin-top:12px"><input class="tb tsearch" name="n" placeholder="Nome da empresa" required style="flex:1"><input type="color" name="c" value="#0073ea" aria-label="Cor" style="width:44px;height:36px;border:0;background:none"><button class="btn">Adicionar</button></form></div>
   <div class="card"><h2>Setores</h2>${S.setores.map((s,i)=>`<div class="frow"><span class="dot" style="background:${GC[i%GC.length]}"></span><b style="flex:1">${esc(s.nome)}</b><span class="small">${S.membros.filter(m=>m.setorId===s.id).length} pessoas</span><button class="btn sec sm" data-del="setores:${esc(s.id)}">Remover</button></div>`).join('')}
@@ -960,7 +984,7 @@ setInterval(()=>{const u=me(),N=S.notificacoes.filter(n=>n.membroId===u&&!n.lida
 /* ================= dados de exemplo (só a pedido) ================= */
 async function seed(){
   const T=today(),d=n=>ymd(new Date(T.getFullYear(),T.getMonth(),T.getDate()+n)),now=Date.now();
-  const emp=[['e1','Construtora Atlas','#0073ea'],['e2','Agro Vale Verde','#00c875'],['e3','Logística Rota Sul','#fdab3d'],['e4','Tech Holding Labs','#a25ddc']];
+  const emp=[['e1','Construtora Atlas','#0073ea'],['e2','Agro Vale Verde','#00c875'],['e3','Logística Rota Sul','#fdab3d'],['e4','Tech Labs','#a25ddc']];
   const set=[['s1','Engenharia'],['s2','Financeiro'],['s3','Jurídico'],['s4','Marketing'],['s5','Operações'],['s6','TI']];
   const mem=[['m1','Ana Ribeiro','Diretora de projetos','s5'],['m2','Bruno Costa','Engenheiro civil','s1'],['m3','Carla Mendes','Analista financeira','s2'],['m4','Diego Alves','Advogado','s3'],['m5','Elisa Prado','Coordenadora de marketing','s4'],['m6','Fábio Lima','Gerente de operações','s5'],['m7','Gabriela Rocha','Desenvolvedora','s6'],['m8','Henrique Souza','Controller','s2'],['m9','Isabela Nunes','Analista de TI','s6'],['m10','João Pires','Técnico de campo','s1']];
   const prj=[['p1','e1','Residencial Parque Norte','m6',-120,90,'tarefa','alta',850000],['p2','e1','Reforma da sede','m2',-60,-5,'aconcluir','media',120000],['p3','e2','Expansão da área irrigada','m1',-30,150,'planejamento','alta',430000],['p4','e2','Certificação orgânica','m4',-90,-12,'tarefa','critica',60000],['p5','e3','Novo centro de distribuição','m6',-45,120,'tarefa','alta',1200000],['p6','e3','Roteirização com IA','m7',-150,-30,'concluido','media',90000],['p7','e4','Portal do cliente','m7',-20,70,'tarefa','media',150000],['p8','e4','Migração para nuvem','m9',-75,-3,'pendente','critica',210000],['p9','e1','Loteamento Serra Azul','m2',-10,200,'excluido','baixa',0]];

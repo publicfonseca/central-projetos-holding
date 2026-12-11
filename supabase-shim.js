@@ -1,8 +1,8 @@
 /* Camada de ligação: mantém a API window.claude.use('db'|'assets'|'user') que o sistema usa,
    mas grava no Supabase e exige login por e-mail (link mágico). */
 (function () {
-  const SUPABASE_URL = 'https://ieankkptijpxdqzhpiyt.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_IFMM1sEEjDYgzRgHnldAxA_6Vv7Frcx';
+  const SUPABASE_URL = 'https://srghyzsuosogthwyxvjn.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_l95T8yCGNbfCU3ao-8XaHg_FWgdo7Q7';
   const TABLES = ['empresas', 'setores', 'membros', 'projetos', 'etapas', 'notificacoes'];
 
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -17,7 +17,7 @@
       wrap.style.cssText = 'position:fixed;inset:0;z-index:999;display:grid;place-items:center;background:var(--bg,#f6f7fb);font:15px Figtree,system-ui,sans-serif;padding:16px';
       wrap.innerHTML = `
         <form id="lg-form" style="background:var(--panel,#fff);color:var(--ink,#323338);border-radius:12px;padding:26px;width:min(380px,100%);box-shadow:0 8px 28px #0002">
-          <div style="font-weight:700;font-size:18px;margin-bottom:6px">Central de Projetos</div>
+          <div style="font-weight:700;font-size:18px;margin-bottom:6px">Projects</div>
           <div style="font-size:14px;color:#676879;margin-bottom:16px">Entre com o seu e-mail. Enviaremos um link de acesso, sem senha.</div>
           <input id="lg-mail" type="email" required placeholder="seu@email.com" style="width:100%;height:40px;border:1px solid #d0d4e4;border-radius:6px;padding:0 10px;font:inherit">
           <button id="lg-btn" style="margin-top:12px;width:100%;height:40px;border:0;border-radius:6px;background:#0073ea;color:#fff;font:inherit;font-weight:600;cursor:pointer">Receber link de acesso</button>
@@ -160,6 +160,30 @@
     }
   };
 
+  /* ---------- configuração inicial da empresa (tabela configuracao + bucket marca) ---------- */
+  const config = {
+    async get() {
+      await ensureSession();
+      const { data, error } = await sb.from('configuracao').select('*').eq('id', 1).single();
+      if (error) throw error;
+      return data;
+    },
+    async save(patch) {
+      await ensureSession();
+      const { data, error } = await sb.from('configuracao').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', 1).select().single();
+      if (error) throw error;
+      return data;
+    },
+    async uploadLogo(file) {
+      await ensureSession();
+      const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+      const path = 'logo-' + Date.now() + '.' + ext;
+      const { error } = await sb.storage.from('marca').upload(path, file, { contentType: file.type || 'image/png', upsert: true });
+      if (error) throw error;
+      return sb.storage.from('marca').getPublicUrl(path).data.publicUrl;
+    }
+  };
+
   const db = { collection };
   const user = {
     async me() {
@@ -188,6 +212,7 @@
       if (name === 'db') return db;
       if (name === 'assets') return assets;
       if (name === 'user') return user;
+      if (name === 'config') return config;
       return null;
     }
   };
