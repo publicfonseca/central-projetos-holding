@@ -414,8 +414,7 @@ function drawChrome(){
   <input class="tb tsearch" id="pf" placeholder="Filtrar projetos" value="${esc(U.pf)}" style="width:100%;margin:0 0 6px">
   <a class="pj ${r==='inicio'?'on':''}" href="#inicio" style="padding-left:8px">${IC.home}<span>Painel</span></a>
   <a class="pj ${r==='projetos'?'on':''}" href="#projetos" style="padding-left:8px">${IC.proj}<span>Todos os projetos</span></a>
-  <h4>Empresas</h4>${S.empresas.map(e=>{const ps=S.projetos.filter(p=>p.empresaId===e.id&&p.status!=='excluido'&&(!U.pf||p.nome.toLowerCase().includes(U.pf.toLowerCase())));const open=U.sideOpen[e.id]!==false;
-    return `<button class="co" data-side="${esc(e.id)}">${open?IC.down:IC.right}<span class="dot" style="background:${esc(e.cor)}"></span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.nome)}</span><span class="small">${ps.length}</span></button>${open?ps.map(p=>`<a class="pj ${pid===p.id?'on':''}" href="#p-${esc(p.id)}"><span class="dot" style="background:${isLate(p)?'#e2445c':ST[p.status]?.c||'#999'}"></span><span>${esc(p.nome)}</span></a>`).join(''):''}`}).join('')||'<p class="small" style="padding:0 8px">Cadastre empresas em Cadastros.</p>'}`;
+  <h4>Projetos</h4>${(()=>{const ps=S.projetos.filter(p=>p.status!=='excluido'&&(!U.pf||p.nome.toLowerCase().includes(U.pf.toLowerCase())));return ps.map(p=>`<a class="pj ${pid===p.id?'on':''}" href="#p-${esc(p.id)}"><span class="dot" style="background:${isLate(p)?'#e2445c':ST[p.status]?.c||'#999'}"></span><span>${esc(p.nome)}</span></a>`).join('')||'<p class="small" style="padding:0 8px">Nenhum projeto ainda.</p>'})()}`;
   const pf=$('#pf');pf.oninput=()=>{U.pf=pf.value;drawChrome();const n=$('#pf');n.focus();n.setSelectionRange(n.value.length,n.value.length)};
   document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{U.sideOpen[b.dataset.side]=U.sideOpen[b.dataset.side]===false;drawChrome()});
   $('#side [data-act=newProj]').onclick=()=>projForm();
