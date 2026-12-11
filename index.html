@@ -961,5 +961,18 @@ async function seed(){
 render();init();
 }
 </script>
+<script>
+(function(){
+  function ajustaSelo(){
+    if(innerWidth>900)return;
+    const achado=[...document.querySelectorAll('body *')].find(el=>el.children.length<=3&&/Powered\s*by\s*Netlify/i.test(el.textContent||'')&&el.textContent.length<60);
+    let el=achado;
+    while(el&&getComputedStyle(el).position!=='fixed')el=el.parentElement;
+    if(el)el.style.bottom='78px';
+  }
+  addEventListener('load',ajustaSelo);
+  setInterval(ajustaSelo,2000);
+})();
+</script>
 </body>
 </html>
