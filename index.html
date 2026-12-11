@@ -405,7 +405,7 @@ function vAtividade(){
   const car=ATIV===null;if(car)carregarAtiv();
   const dtl=v=>new Date(v).toLocaleString('pt-BR');
   const per=(ATIV_FILTRO.ini||ATIV_FILTRO.fim)?`${ATIV_FILTRO.ini?dtl(ATIV_FILTRO.ini):'início'} até ${ATIV_FILTRO.fim?dtl(ATIV_FILTRO.fim):'agora'}`:'todo o período';
-  const linhas=car?'<tr><td colspan="4">Carregando…</td></tr>':ATIV.map(a=>`<tr><td>${esc(nm('membros',a.membro_id)||a.membro_id)}</td><td>${a.tipo==='entrada'?'Entrou':'Saiu'}</td><td>${a.tipo==='entrada'?esc(a.dispositivo||'—'):'—'}</td><td>${esc(new Date(a.quando).toLocaleString('pt-BR'))}</td></tr>`).join('')||'<tr><td colspan="4">Nenhuma atividade no período.</td></tr>';
+  const linhas=car?'<tr><td colspan="4">Carregando…</td></tr>':ATIV.map(a=>`<tr><td>${esc(nm('membros',a.membro_id)||a.membro_id)}</td><td>${a.tipo==='entrada'?'Entrou':'Saiu'}</td><td>${esc(a.dispositivo||'—')}</td><td>${esc(new Date(a.quando).toLocaleString('pt-BR'))}</td></tr>`).join('')||'<tr><td colspan="4">Nenhuma atividade no período.</td></tr>';
   return `<div class="ph"><h1 style="flex:1">Atividade da equipe</h1><a class="btn sec" href="#equipe">Voltar</a></div><div class="meta">Entradas e saídas no sistema. Dono e administrador veem todos; o gestor vê quem participa dos seus projetos.</div>
   <div class="ph" style="flex-wrap:wrap;gap:10px;margin-top:14px"><button class="btn sec" id="atPeriodo">Período: ${esc(per)}</button><button class="btn sec" id="atLimpar">Limpar</button><button class="btn" id="atPdf">Gerar relatório em PDF</button></div>
   ${ATIV_PAINEL?`<div class="card" style="margin-top:12px"><div class="ph" style="flex-wrap:wrap;gap:10px"><span class="small" style="width:40px">De</span><input type="date" id="atIniD" value="${esc(ATIV_FILTRO.ini.slice(0,10))}"><input type="time" id="atIniH" value="${esc(ATIV_FILTRO.ini?ATIV_FILTRO.ini.slice(11,16):'00:00')}"></div><div class="ph" style="flex-wrap:wrap;gap:10px;margin-top:10px"><span class="small" style="width:40px">Até</span><input type="date" id="atFimD" value="${esc(ATIV_FILTRO.fim.slice(0,10))}"><input type="time" id="atFimH" value="${esc(ATIV_FILTRO.fim?ATIV_FILTRO.fim.slice(11,16):'23:59')}"></div><div class="ph" style="justify-content:flex-end;gap:10px;margin-top:14px"><button class="btn sec" id="atCancelar">Cancelar</button><button class="btn" id="atOk">OK</button></div></div>`:''}
@@ -434,7 +434,7 @@ async function gerarPdfAtiv(){
     if(!ATIV.length){doc.text('Nenhuma atividade no período.',M,y)}
     for(const a of ATIV){
       if(y>280){doc.addPage();y=M;cab()}
-      const vals=[nm('membros',a.membro_id)||a.membro_id,a.tipo==='entrada'?'Entrou':'Saiu',a.tipo==='entrada'?(a.dispositivo||'—'):'—',fmtDT(a.quando)];
+      const vals=[nm('membros',a.membro_id)||a.membro_id,a.tipo==='entrada'?'Entrou':'Saiu',a.dispositivo||'—',fmtDT(a.quando)];
       cols.forEach((c,i)=>doc.text(String(vals[i]),c.x,y,{maxWidth:c.w}));
       y+=6;
     }

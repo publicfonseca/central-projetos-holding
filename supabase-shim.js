@@ -220,13 +220,13 @@
       await ensureSession();
       if (tipo === 'entrada') {
         /* se a sessão anterior ficou aberta (ex.: recarregou a página), ela é encerrada antes da nova entrada */
-        const { data: ult } = await sb.from('atividade').select('tipo').eq('membro_id', membroId).order('quando', { ascending: false }).limit(1).maybeSingle();
+        const { data: ult } = await sb.from('atividade').select('tipo,dispositivo').eq('membro_id', membroId).order('quando', { ascending: false }).limit(1).maybeSingle();
         if (ult && ult.tipo === 'entrada') {
           const { data: sin } = await sb.from('sinal').select('visto_em').eq('membro_id', membroId).maybeSingle();
-          await sb.from('atividade').insert({ id: crypto.randomUUID(), membro_id: membroId, tipo: 'saida', quando: sin?.visto_em || new Date().toISOString() });
+          await sb.from('atividade').insert({ id: crypto.randomUUID(), membro_id: membroId, tipo: 'saida', quando: sin?.visto_em || new Date().toISOString(), dispositivo: ult.dispositivo });
         }
       }
-      const dispositivo = tipo === 'entrada' ? (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ? 'Celular' : 'Web') : null;
+      const dispositivo = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ? 'Celular' : 'Web';
       const { error } = await sb.from('atividade').insert({ id: crypto.randomUUID(), membro_id: membroId, tipo, dispositivo });
       if (error) throw error;
     },
