@@ -622,7 +622,7 @@ function rowHTML(e,p){
   const st=ST[e.status]||ST.planejamento,pr=PR[e.prioridade||'media'],t=timePct(e),done=e.status==='concluido',late=isLate(e),nf=(e.anexos||[]).filter(a=>canSee(p,a)).length,nu=(e.updates||[]).length;
   return `<div class="r it" data-id="${esc(e.id)}">
   <div><button class="tname" data-open="${esc(e.id)}" title="${esc(e.nome)}">${esc(e.nome)}</button><button class="cbub" data-open="${esc(e.id)}" data-dt="upd" title="Atualizações">${IC.chat}${nu||''}</button></div>
-  <div><button class="who" data-pick="resp">${av(e.responsavelId)}<span>${esc(by('membros',e.responsavelId)?.nome.split(' ')[0]||'')}<br><small>${esc(nm('setores',by('membros',e.responsavelId)?.setorId))}</small></span></button></div>
+  <div><button class="who" data-pick="resp">${ponto(e.responsavelId)}${av(e.responsavelId)}<span>${esc(by('membros',e.responsavelId)?.nome.split(' ')[0]||'')}<br><small>${esc(nm('setores',by('membros',e.responsavelId)?.setorId))}</small></span></button></div>
   <div><button class="cell ${e.setorId?'':'blank'}" style="color:var(--ink)" data-pick="setor">${esc(e.setorId?nm('setores',e.setorId):'—')}</button></div>
   <div><button class="cell" style="background:${st.c}" data-pick="status">${st.n}</button></div>
   <div style="gap:2px;padding-left:6px">${done?`<span class="okc">${IC.chk}</span>`:late?`<span class="warn" title="Atrasada">${IC.alert}</span>`:''}<input type="date" class="cin ${done?'strike':''}" data-f="fim" value="${esc(e.fim)}" aria-label="Prazo"></div>
