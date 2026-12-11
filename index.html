@@ -931,7 +931,7 @@ function projForm(p){
   p=p||{id:uid(),status:'planejamento',prioridade:'media',setores:[],equipe:[],anexos:[],metas:[],inicio:ymd(today())};
   const close=modal(p.nome?'Editar projeto':'Novo projeto',`
   <label class="full">Nome do projeto<input name="nome" required value="${esc(p.nome)}"></label>
-  <label>Empresa<select name="empresaId" required>${opts('empresas',p.empresaId,'Escolha')}</select></label>
+  <input type="hidden" name="empresaId" value="${esc(p.empresaId||'empresa-principal')}">
   <label>Gestor<select name="gestorId" required>${opts('membros',p.gestorId,'Escolha')}</select></label>
   <label>Início<input type="date" name="inicio" value="${esc(p.inicio)}" required></label>
   <label>Prazo final<input type="date" name="fim" value="${esc(p.fim)}" required></label>
