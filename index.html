@@ -250,6 +250,33 @@ main{padding-bottom:90px}
 .r{grid-template-columns:200px 120px 130px 140px 120px 120px minmax(150px,1.4fr) 120px 90px 160px 150px}
 .dprops{grid-template-columns:100px minmax(0,1fr)}
 }
+@media(max-width:600px){
+.top{gap:8px;padding:0 10px;height:52px}
+.gsearch{min-width:0}
+.gsearch input{font-size:16px}
+.ib{width:40px;height:40px}
+.top .ib[href]{width:40px}
+main{padding:14px 12px 110px}
+h1{font-size:20px;line-height:1.25}
+.ph{flex-wrap:wrap;gap:8px}
+.ph .btn,.tools .btn{min-height:42px}
+.btn{min-height:40px;padding:8px 12px}
+.tools{flex-wrap:wrap;gap:8px}
+.card{padding:12px}
+.kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.form{grid-template-columns:minmax(0,1fr);gap:10px}
+.form input,.form select,.form textarea{min-height:42px;font-size:16px}
+.drawer{width:100%;padding:14px 14px 110px}
+.modal{padding:0;place-items:end center}
+.modal .box{width:100%;max-width:100%;max-height:92vh;border-radius:14px 14px 0 0;padding:16px 16px 110px}
+.modal .box .tools{flex-wrap:wrap}
+.msg .bb{max-width:88%}
+.mact button{min-height:34px;font-size:13px}
+#chatI{font-size:16px;min-height:42px}
+.bnav a{font-size:10px}
+.tblw{-webkit-overflow-scrolling:touch}
+.gh{font-size:15px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
