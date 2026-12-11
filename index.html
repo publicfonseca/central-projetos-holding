@@ -382,6 +382,26 @@ async function del(col,id){
   render();
 }
 function persist(){try{localStorage.setItem('gp-local',JSON.stringify(S))}catch(e){}}
+let ONLINE=new Set(),presOK=false,ATIV=null,ATIV_CARREGANDO=false;
+async function iniciarPresenca(){
+  const id=me();if(!id||presOK||mode!=='servidor')return;presOK=true;
+  try{
+    const pr=await window.claude?.use?.('presence');pr.start(id,ids=>{ONLINE=new Set(ids);render()});
+    const at=await window.claude?.use?.('atividade');
+    if(!sessionStorage.getItem('entrada-'+id)){await at.registrar(id,'entrada');sessionStorage.setItem('entrada-'+id,'1')}
+  }catch(e){console.warn(e)}
+}
+const ponto=id=>`<span title="${ONLINE.has(id)?'Conectado agora':'Desconectado'}" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${ONLINE.has(id)?'#00c875':'#e2445c'};margin-right:8px;flex:none"></span>`;
+async function carregarAtiv(){
+  if(ATIV_CARREGANDO)return;ATIV_CARREGANDO=true;
+  try{const at=await window.claude.use('atividade');ATIV=await at.listar()}catch(e){ATIV=[];note='Não foi possível carregar a atividade ('+(e.message||e)+').'}
+  ATIV_CARREGANDO=false;render();
+}
+function vAtividade(){
+  if(ATIV===null){carregarAtiv();return '<h1>Atividade da equipe</h1><p class="small">Carregando…</p>'}
+  const linhas=ATIV.map(a=>`<tr><td>${esc(nm('membros',a.membro_id)||a.membro_id)}</td><td>${a.tipo==='entrada'?'Entrou':'Saiu'}</td><td>${esc(new Date(a.quando).toLocaleString('pt-BR'))}</td></tr>`).join('');
+  return `<div class="ph"><h1 style="flex:1">Atividade da equipe</h1><a class="btn sec" href="#equipe">Voltar</a></div><div class="meta">Entradas e saídas no sistema. Dono e administrador veem todos; o gestor vê quem participa dos seus projetos.</div><div class="card scroll" style="padding:0;margin-top:16px"><table class="lt"><thead><tr><th>Pessoa</th><th>Ação</th><th>Data e hora</th></tr></thead><tbody>${linhas||'<tr><td colspan="3">Nenhuma atividade registrada.</td></tr>'}</tbody></table></div>`;
+}
 async function init(){
   const timer=setTimeout(()=>{if(loaded!==63){note='O servidor ainda não respondeu. Os dados aparecerão assim que a conexão voltar.';render()}},10000);
   try{db=await window.claude?.use?.('db')}catch(e){db=null}
@@ -428,12 +448,13 @@ function render(){
   if(ae&&ae.matches&&ae.matches('.cin,.ta,.title,#chatI,.keep')){pending=true;return}
   pending=false;
   autoIdent();
+  if(!presOK&&me())iniciarPresenca();
   drawChrome();
   const r=route(),m=$('#main');
   syncMsgs(r.startsWith('p-')?r.slice(2):null);
   if(mode==='carregando'&&!S.projetos.length){m.innerHTML=`<p class="small">${esc(note||'Carregando dados do servidor…')}</p>`;return}
   const top=(note?`<div class="note">${esc(note)}</div>`:'')+(mode==='local'?`<div class="note">Modo local: os dados ficam só neste navegador. Abra pelo link do sistema, com sua conta, para gravar no servidor.</div>`:'')+(!me()&&S.membros.length?`<div class="note">Escolha quem você é no ícone de perfil, no canto superior direito, para registrar atualizações, anexos e mensagens no seu nome.</div>`:'');
-  const v=r.startsWith('p-')?vProjeto(r.slice(2)):({inicio:vDash,projetos:vProjetos,equipe:vEquipe,cadastros:vCad,admin:vAdmin,perfil:vPerfil,meus:vMeus,alertas:vAlertas}[r]||vDash)();
+  const v=r.startsWith('p-')?vProjeto(r.slice(2)):({inicio:vDash,projetos:vProjetos,equipe:vEquipe,atividade:vAtividade,cadastros:vCad,admin:vAdmin,perfil:vPerfil,meus:vMeus,alertas:vAlertas}[r]||vDash)();
   const sx=m.querySelector('.tblw')?[...m.querySelectorAll('.tblw')].map(x=>x.scrollLeft):[];
   m.innerHTML=top+v;
   m.querySelectorAll('.tblw').forEach((x,i)=>x.scrollLeft=sx[i]||0);
@@ -849,8 +870,8 @@ const upr=$('#updP');if(upr)upr.oninput=()=>$('#updPV').textContent=upr.value+'%
 
 /* ================= equipe / cadastros / avisos ================= */
 function vEquipe(){
-  return `<div class="ph"><h1 style="flex:1">Equipe</h1><button class="btn" data-act="newMembro">${IC.plus} Nova pessoa</button></div><div class="meta">${S.membros.length} pessoas · e-mail e telefone recebem os avisos de tarefas</div>
-  <div class="card scroll" style="padding:0;margin-top:16px"><table class="lt"><thead><tr><th>Nome</th><th>Função</th><th>Setor</th><th>E-mail</th><th>Telefone</th><th>Tarefas ativas</th><th>No prazo</th><th></th></tr></thead><tbody>${S.membros.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>{const mine=S.etapas.filter(e=>e.responsavelId===m.id),done=mine.filter(e=>e.status==='concluido'),onT=done.filter(x=>!x.concluidoEm||x.concluidoEm<=x.fim).length;return `<tr><td><span class="who" style="padding:0;color:var(--ink)">${av(m.id)}<b>${esc(m.nome)}</b></span></td><td>${esc(m.funcao)}</td><td>${esc(nm('setores',m.setorId))}</td><td>${esc(m.email)}</td><td style="white-space:nowrap">${esc(m.telefone)}</td><td>${mine.filter(isOpen).length}</td><td>${done.length?Math.round(onT/done.length*100)+'%':'—'}</td><td><button class="btn sec sm" data-medit="${esc(m.id)}">Editar</button></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">Ninguém cadastrado.</td></tr>'}</tbody></table></div>`;
+  return `<div class="ph"><h1 style="flex:1">Equipe</h1><a class="btn sec" href="#atividade">Atividade da equipe</a> <button class="btn" data-act="newMembro">${IC.plus} Nova pessoa</button></div><div class="meta">${S.membros.length} pessoas · e-mail e telefone recebem os avisos de tarefas</div>
+  <div class="card scroll" style="padding:0;margin-top:16px"><table class="lt"><thead><tr><th>Nome</th><th>Função</th><th>Setor</th><th>E-mail</th><th>Telefone</th><th>Tarefas ativas</th><th>No prazo</th><th></th></tr></thead><tbody>${S.membros.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>{const mine=S.etapas.filter(e=>e.responsavelId===m.id),done=mine.filter(e=>e.status==='concluido'),onT=done.filter(x=>!x.concluidoEm||x.concluidoEm<=x.fim).length;return `<tr><td><span class="who" style="padding:0;color:var(--ink)">${ponto(m.id)}${av(m.id)}<b>${esc(m.nome)}</b></span></td><td>${esc(m.funcao)}</td><td>${esc(nm('setores',m.setorId))}</td><td>${esc(m.email)}</td><td style="white-space:nowrap">${esc(m.telefone)}</td><td>${mine.filter(isOpen).length}</td><td>${done.length?Math.round(onT/done.length*100)+'%':'—'}</td><td><button class="btn sec sm" data-medit="${esc(m.id)}">Editar</button></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">Ninguém cadastrado.</td></tr>'}</tbody></table></div>`;
 }
 function vCad(){
   return `<h1>Cadastros</h1><div class="meta">Empresas da holding e setores reutilizáveis em qualquer projeto</div><div class="g2" style="margin-top:16px">
@@ -869,13 +890,13 @@ function vAdmin(){
 }
 const setPessoa=v=>{setMe(v);conta.linked=true;const m=by('membros',v);if(m&&conta.id&&!m.contaId&&!S.membros.some(x=>x.contaId===conta.id))save('membros',{...m,contaId:conta.id},false);render();toast('Perfil: '+nm('membros',v))};
 const meusProjetos=()=>{const u=me();return u?S.projetos.filter(p=>p.status!=='excluido'&&(p.gestorId===u||(p.equipe||[]).includes(u)||etapasOf(p.id).some(e=>e.responsavelId===u||(e.colab||[]).includes(u)))):[]};
-async function sair(){if(!confirm('Sair do sistema neste navegador?'))return;try{localStorage.removeItem('perfil')}catch(e){}perfilMem='';try{const us=await window.claude?.use?.('user');await us?.signOut?.()}catch(e){}location.hash='';location.reload()}
+async function sair(){if(!confirm('Sair do sistema neste navegador?'))return;const quem=me();try{localStorage.removeItem('perfil')}catch(e){}perfilMem='';try{const us=await window.claude?.use?.('user');await us?.signOut?.(quem)}catch(e){}location.hash='';location.reload()}
 function vPerfil(){
   const m=by('membros',me());
   const escolha=`<label>Quem sou eu neste sistema<select id="pWho"><option value="">Escolha seu nome…</option>${S.membros.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(x=>`<option value="${esc(x.id)}"${x.id===me()?' selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>`;
   if(!m)return `<h1>Perfil</h1><div class="card" style="margin-top:16px"><p>Você ainda não está identificado no sistema. Peça ao administrador para cadastrá-lo na Equipe com o seu e-mail.</p></div>`;
   return `<h1>Perfil</h1><div class="meta">Seus dados e acesso no sistema</div>
-  <div class="card" style="margin-top:16px"><span class="who" style="padding:0">${av(m.id)}<span><b style="font-size:16px">${esc(m.nome)}</b><br><span class="small">${esc(m.funcao||'')} · ${esc(nm('setores',m.setorId))}</span></span></span>
+  <div class="card" style="margin-top:16px"><span class="who" style="padding:0">${av(m.id)}<span><b style="font-size:16px">${ponto(m.id)}${esc(m.nome)}</b><br><span class="small">${esc(m.funcao||'')} · ${esc(nm('setores',m.setorId))}</span></span></span>
   <p class="small" style="margin:12px 0 0">E-mail: <b>${esc(m.email||'—')}</b><br>Telefone: <b>${esc(m.telefone||'—')}</b><br>Função de acesso: <b>${esc(PAP[m.papelAcesso||'operador'])}</b><br>Projetos que participo: <b>${meusProjetos().length}</b></p>
   <div class="tools" style="margin-top:12px"><button class="btn sec" data-medit="${esc(m.id)}">${IC.edit} Editar meus dados</button><a class="btn sec" href="#meus">Ver projetos que participo</a></div></div>
   `;

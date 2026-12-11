@@ -160,6 +160,34 @@
     }
   };
 
+  /* ---------- presença (quem está com o sistema aberto agora) ---------- */
+  const presence = {
+    ch: null,
+    start(membroId, onSync) {
+      if (!membroId || this.ch) return;
+      const ch = sb.channel('presenca-membros', { config: { presence: { key: membroId } } });
+      ch.on('presence', { event: 'sync' }, () => onSync(Object.keys(ch.presenceState())));
+      ch.subscribe(async (st) => { if (st === 'SUBSCRIBED') await ch.track({ membroId, em: new Date().toISOString() }); });
+      this.ch = ch;
+    },
+    stop() { if (this.ch) { sb.removeChannel(this.ch); this.ch = null; } }
+  };
+
+  /* ---------- atividade: entradas e saídas ---------- */
+  const atividade = {
+    async registrar(membroId, tipo) {
+      await ensureSession();
+      const { error } = await sb.from('atividade').insert({ id: crypto.randomUUID(), membro_id: membroId, tipo });
+      if (error) throw error;
+    },
+    async listar() {
+      await ensureSession();
+      const { data, error } = await sb.from('atividade').select('membro_id,tipo,quando').order('quando', { ascending: false }).limit(500);
+      if (error) throw error;
+      return data;
+    }
+  };
+
   const db = { collection };
   const user = {
     async me() {
@@ -177,7 +205,9 @@
       if (!r.ok) throw new Error(j.erro || 'Não foi possível enviar o convite');
       return j;
     },
-    async signOut() {
+    async signOut(membroId) {
+      if (membroId) { try { await atividade.registrar(membroId, 'saida'); } catch (e) {} }
+      presence.stop();
       await sb.auth.signOut();
     }
   };
@@ -188,6 +218,8 @@
       if (name === 'db') return db;
       if (name === 'assets') return assets;
       if (name === 'user') return user;
+      if (name === 'presence') return presence;
+      if (name === 'atividade') return atividade;
       return null;
     }
   };
