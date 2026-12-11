@@ -864,11 +864,26 @@ function notificarMencoes(texto,pid){
   });
 }
 
+const VAPID_PUB='BBkhsiXqNfc_jrYUUqPZQnRtX6XAVRIAk6RyqF78GGA5H4Yd7pSUfM88SPDJsvwqChbXzEPQh--6T9ofttyQKac';
+const b64ParaBytes=t=>{const pad='='.repeat((4-t.length%4)%4),b=atob((t+pad).replace(/-/g,'+').replace(/_/g,'/')),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+async function ativarAvisosCelular(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){toast('Este navegador não aceita avisos. No iPhone, instale o app na tela inicial.');return}
+  if(Notification.permission!=='granted'&&(await Notification.requestPermission())!=='granted'){toast('Permissão de notificações não concedida');return}
+  try{
+    const reg=await navigator.serviceWorker.ready;
+    const sub=(await reg.pushManager.getSubscription())||(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ParaBytes(VAPID_PUB)}));
+    const at=await window.claude?.use?.('atividade');
+    await at.salvarPush(me(),sub.toJSON());
+    toast('Avisos ativados neste aparelho');
+  }catch(err){toast('Não foi possível ativar os avisos: '+(err.message||'erro'))}
+}
+
 function bindAll(){
   const m=document.body,pid=route().startsWith('p-')?route().slice(2):'',p=by('projetos',pid);
   const on=(sel,ev,fn)=>m.querySelectorAll(sel).forEach(el=>el['on'+ev]=x=>fn(el,x));
   on('[data-emp]','click',b=>{U.emp=b.dataset.emp&&U.emp!==b.dataset.emp?b.dataset.emp:null;render()});
   on('#dashCsv','click',()=>exportDashCsv());
+  on('#ativarAvisos','click',()=>ativarAvisosCelular());
   on('#dupProj','click',async()=>{
     const src=by('projetos',pid);if(!src)return;
     const np={...src,id:uid(),nome:src.nome+' (cópia)'};
@@ -993,7 +1008,7 @@ function vPerfil(){
   return `<h1>Perfil</h1><div class="meta">Seus dados e acesso no sistema</div>
   <div class="card" style="margin-top:16px"><span class="who" style="padding:0">${av(m.id)}<span><b style="font-size:16px">${ponto(m.id)}${esc(m.nome)}</b><br><span class="small">${esc(m.funcao||'')} · ${esc(nm('setores',m.setorId))}</span></span></span>
   <p class="small" style="margin:12px 0 0">E-mail: <b>${esc(m.email||'—')}</b><br>Telefone: <b>${esc(m.telefone||'—')}</b><br>Função de acesso: <b>${esc(PAP[m.papelAcesso||'operador'])}</b><br>Projetos que participo: <b>${meusProjetos().length}</b></p>
-  <div class="tools" style="margin-top:12px"><button class="btn sec" data-medit="${esc(m.id)}">${IC.edit} Editar meus dados</button><a class="btn sec" href="#meus">Ver projetos que participo</a></div></div>
+  <div class="tools" style="margin-top:12px"><button class="btn sec" data-medit="${esc(m.id)}">${IC.edit} Editar meus dados</button><a class="btn sec" href="#meus">Ver projetos que participo</a> <button class="btn sec" id="ativarAvisos" title="Recebe avisos de inatividade neste aparelho">Ativar avisos no celular</button></div></div>
   `;
 }
 function vMeus(){

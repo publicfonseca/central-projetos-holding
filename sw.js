@@ -24,3 +24,18 @@ self.addEventListener('fetch',e=>{
     }).catch(()=>caches.match(req).then(r=>r||caches.match('/index.html')))
   );
 });
+
+/* avisos push (inatividade): toca no celular/computador mesmo com o app fechado */
+self.addEventListener('push',e=>{
+  let d={title:'Projects',body:'Você tem uma nova notificação.',url:'/'};
+  try{d={...d,...e.data.json()}}catch(x){}
+  e.waitUntil(self.registration.showNotification(d.title,{body:d.body,icon:'/icons/icon-192.png',badge:'/icons/icon-192.png',data:{url:d.url}}));
+});
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();
+  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(lista=>{
+    const url=(e.notification.data&&e.notification.data.url)||'/';
+    const aberta=lista.find(c=>'focus' in c);
+    return aberta?aberta.focus():clients.openWindow(url);
+  }));
+});
