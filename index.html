@@ -383,7 +383,7 @@ async function del(col,id){
 }
 function persist(){try{localStorage.setItem('gp-local',JSON.stringify(S))}catch(e){}}
 let CFG=null,cfgApi=null,ONLINE=new Set(),presOK=false,ATIV=null,ATIV_CARREGANDO=false,IDENT=null,ATIVI=null,SAIU=false;
-let ATIV_FILTRO={ini:'',fim:''};
+let ATIV_FILTRO={ini:'',fim:''},ATIV_PAINEL=false;
 async function iniciarPresenca(){
   const id=me();if(!id||presOK||mode!=='servidor')return;presOK=true;
   try{
@@ -403,9 +403,12 @@ async function carregarAtiv(){
 }
 function vAtividade(){
   const car=ATIV===null;if(car)carregarAtiv();
+  const dtl=v=>new Date(v).toLocaleString('pt-BR');
+  const per=(ATIV_FILTRO.ini||ATIV_FILTRO.fim)?`${ATIV_FILTRO.ini?dtl(ATIV_FILTRO.ini):'início'} até ${ATIV_FILTRO.fim?dtl(ATIV_FILTRO.fim):'agora'}`:'todo o período';
   const linhas=car?'<tr><td colspan="4">Carregando…</td></tr>':ATIV.map(a=>`<tr><td>${esc(nm('membros',a.membro_id)||a.membro_id)}</td><td>${a.tipo==='entrada'?'Entrou':'Saiu'}</td><td>${a.tipo==='entrada'?esc(a.dispositivo||'—'):'—'}</td><td>${esc(new Date(a.quando).toLocaleString('pt-BR'))}</td></tr>`).join('')||'<tr><td colspan="4">Nenhuma atividade no período.</td></tr>';
   return `<div class="ph"><h1 style="flex:1">Atividade da equipe</h1><a class="btn sec" href="#equipe">Voltar</a></div><div class="meta">Entradas e saídas no sistema. Dono e administrador veem todos; o gestor vê quem participa dos seus projetos.</div>
-  <div class="ph" style="flex-wrap:wrap;gap:10px;margin-top:14px"><label class="small">De <input type="datetime-local" id="atIni" value="${esc(ATIV_FILTRO.ini)}"></label><label class="small">até <input type="datetime-local" id="atFim" value="${esc(ATIV_FILTRO.fim)}"></label><button class="btn sec" id="atFiltrar">Filtrar</button><button class="btn sec" id="atLimpar">Limpar</button><button class="btn" id="atPdf">Gerar relatório em PDF</button></div>
+  <div class="ph" style="flex-wrap:wrap;gap:10px;margin-top:14px"><button class="btn sec" id="atPeriodo">Período: ${esc(per)}</button><button class="btn sec" id="atLimpar">Limpar</button><button class="btn" id="atPdf">Gerar relatório em PDF</button></div>
+  ${ATIV_PAINEL?`<div class="card" style="margin-top:12px"><div class="ph" style="flex-wrap:wrap;gap:10px"><span class="small" style="width:40px">De</span><input type="date" id="atIniD" value="${esc(ATIV_FILTRO.ini.slice(0,10))}"><input type="time" id="atIniH" value="${esc(ATIV_FILTRO.ini?ATIV_FILTRO.ini.slice(11,16):'00:00')}"></div><div class="ph" style="flex-wrap:wrap;gap:10px;margin-top:10px"><span class="small" style="width:40px">Até</span><input type="date" id="atFimD" value="${esc(ATIV_FILTRO.fim.slice(0,10))}"><input type="time" id="atFimH" value="${esc(ATIV_FILTRO.fim?ATIV_FILTRO.fim.slice(11,16):'23:59')}"></div><div class="ph" style="justify-content:flex-end;gap:10px;margin-top:14px"><button class="btn sec" id="atCancelar">Cancelar</button><button class="btn" id="atOk">OK</button></div></div>`:''}
   <div class="card scroll" style="padding:0;margin-top:16px"><table class="lt"><thead><tr><th>Pessoa</th><th>Ação</th><th>Acesso</th><th>Data e hora</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
 }
 let PDF_JS=null;
@@ -844,7 +847,9 @@ function bindAll(){
   const m=document.body,pid=route().startsWith('p-')?route().slice(2):'',p=by('projetos',pid);
   const on=(sel,ev,fn)=>m.querySelectorAll(sel).forEach(el=>el['on'+ev]=x=>fn(el,x));
   on('[data-emp]','click',b=>{U.emp=b.dataset.emp&&U.emp!==b.dataset.emp?b.dataset.emp:null;render()});
-  on('#atFiltrar','click',()=>{ATIV_FILTRO={ini:document.getElementById('atIni').value,fim:document.getElementById('atFim').value};ATIV=null;render()});
+  on('#atPeriodo','click',()=>{ATIV_PAINEL=!ATIV_PAINEL;render()});
+  on('#atCancelar','click',()=>{ATIV_PAINEL=false;render()});
+  on('#atOk','click',()=>{const di=document.getElementById('atIniD').value,fi=document.getElementById('atFimD').value;ATIV_FILTRO={ini:di?di+'T'+(document.getElementById('atIniH').value||'00:00'):'',fim:fi?fi+'T'+(document.getElementById('atFimH').value||'23:59'):''};ATIV_PAINEL=false;ATIV=null;render()});
   on('#atLimpar','click',()=>{ATIV_FILTRO={ini:'',fim:''};ATIV=null;render()});
   on('#atPdf','click',()=>gerarPdfAtiv());
   on('[data-kpi]','click',b=>{U.kpi=U.kpi===b.dataset.kpi?null:b.dataset.kpi;render()});
