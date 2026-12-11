@@ -652,10 +652,13 @@ function gerarRelatorio(tipo,id,sel){
   if(inc('cronograma'))h+=`<h2>Cronograma</h2>${tabela(['Tarefa','Início','Fim','Situação','Andamento'],E.map(e=>linha(esc(e.nome),esc(fmt(e.inicio)),esc(fmt(e.fim)),esc(ST[e.status]?.n||''),(+e.progresso||0)+'%')).join(''))}`;
   if(inc('metas')&&!tarefa)h+=`<h2>Metas</h2>${tabela(['Meta','Responsável','Prazo','Situação','Evolução'],metasOf(pj).map(m=>linha(esc(m.texto),esc(nm('membros',m.responsavelId)),esc(fmt(m.prazo)),esc(ST[m.status]?.n||''),(+m.progresso||0)+'%')).join(''))}`;
   if(inc('sala'))h+=`<h2>Sala de reunião</h2><h3>Reuniões</h3>${tabela(['Data e hora','Convidados','Situação'],(pj.reunioes||[]).map(r=>linha(esc(fmtDT(r.quando)),esc(r.emails),esc(r.status==='encerrada'?'Encerrada':'Marcada'))).join(''))}<h3>Falas registradas</h3>${tabela(['Data','Nome','Registro'],(msgPid===pj.id?msgs:[]).map(m=>linha(esc(new Date(m.t).toLocaleString('pt-BR')),esc(nm('membros',m.autorId)),esc(m.texto))).join(''))}<p class="small">As gravações de áudio ficam nos arquivos do projeto.</p>`;
-  const css='body{font-family:Arial,sans-serif;color:#222;margin:24px}h1{font-size:20px}h2{font-size:16px;border-bottom:1px solid #ccc;padding-bottom:4px;margin-top:22px}h3{font-size:13px;margin:14px 0 4px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ccc;padding:5px;text-align:left;vertical-align:top}th{background:#f2f4f7}.ico{display:inline-block;background:#e6f0ff;color:#0073ea;font-weight:700;padding:2px 6px;border-radius:4px;font-size:10px}@media print{@page{margin:14mm}}';
-  const w=window.open('','_blank');if(!w){toast('O navegador bloqueou a janela. Permita pop-ups para gerar o PDF');return}
-  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>${css}</style></head><body>${h}</body></html>`);
-  w.document.close();w.document.title=titulo;setTimeout(()=>{w.document.title=titulo;w.focus();w.print()},700);
+  const st=document.createElement('style');st.id='rel-style';st.textContent='#rel-print{display:none;font-family:Arial,sans-serif;color:#222}#rel-print h1{font-size:20px}#rel-print h2{font-size:16px;border-bottom:1px solid #ccc;padding-bottom:4px;margin-top:22px}#rel-print h3{font-size:13px;margin:14px 0 4px}#rel-print table{width:100%;border-collapse:collapse;font-size:12px}#rel-print th,#rel-print td{border:1px solid #ccc;padding:5px;text-align:left;vertical-align:top}#rel-print th{background:#f2f4f7}#rel-print .ico{display:inline-block;background:#e6f0ff;color:#0073ea;font-weight:700;padding:2px 6px;border-radius:4px;font-size:10px}@media print{@page{margin:14mm}body>*:not(#rel-print){display:none!important}#rel-print{display:block!important;margin:0}}';
+  document.head.appendChild(st);
+  const box=document.createElement('div');box.id='rel-print';box.innerHTML=h;document.body.appendChild(box);
+  const tituloAnterior=document.title;document.title=titulo;
+  const fim=()=>{document.title=tituloAnterior;box.remove();st.remove();window.removeEventListener('afterprint',fim)};
+  window.addEventListener('afterprint',fim);
+  setTimeout(()=>window.print(),150);
 }
 async function iniciarSala(p){
   if(gravacao){toast('A sala já está gravando');return}
