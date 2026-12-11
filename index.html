@@ -383,6 +383,7 @@ async function del(col,id){
 }
 function persist(){try{localStorage.setItem('gp-local',JSON.stringify(S))}catch(e){}}
 let ONLINE=new Set(),presOK=false,ATIV=null,ATIV_CARREGANDO=false,IDENT=null,ATIVI=null,SAIU=false;
+let ATIV_FILTRO={ini:'',fim:''};
 async function iniciarPresenca(){
   const id=me();if(!id||presOK||mode!=='servidor')return;presOK=true;
   try{
@@ -396,13 +397,47 @@ async function iniciarPresenca(){
 const ponto=id=>`<span title="${ONLINE.has(id)?'Conectado agora':'Desconectado'}" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${ONLINE.has(id)?'#00c875':'#e2445c'};margin-right:8px;flex:none"></span>`;
 async function carregarAtiv(){
   if(ATIV_CARREGANDO)return;ATIV_CARREGANDO=true;
-  try{const at=await window.claude.use('atividade');ATIV=await at.listar()}catch(e){ATIV=[];note='Não foi possível carregar a atividade ('+(e.message||e)+').'}
+  const f={inicio:ATIV_FILTRO.ini?new Date(ATIV_FILTRO.ini).toISOString():'',fim:ATIV_FILTRO.fim?new Date(ATIV_FILTRO.fim).toISOString():''};
+  try{const at=await window.claude.use('atividade');ATIV=await at.listar(f)}catch(e){ATIV=[];note='Não foi possível carregar a atividade ('+(e.message||e)+').'}
   ATIV_CARREGANDO=false;render();
 }
 function vAtividade(){
-  if(ATIV===null){carregarAtiv();return '<h1>Atividade da equipe</h1><p class="small">Carregando…</p>'}
-  const linhas=ATIV.map(a=>`<tr><td>${esc(nm('membros',a.membro_id)||a.membro_id)}</td><td>${a.tipo==='entrada'?'Entrou':'Saiu'}</td><td>${a.tipo==='entrada'?esc(a.dispositivo||'—'):'—'}</td><td>${esc(new Date(a.quando).toLocaleString('pt-BR'))}</td></tr>`).join('');
-  return `<div class="ph"><h1 style="flex:1">Atividade da equipe</h1><a class="btn sec" href="#equipe">Voltar</a></div><div class="meta">Entradas e saídas no sistema. Dono e administrador veem todos; o gestor vê quem participa dos seus projetos.</div><div class="card scroll" style="padding:0;margin-top:16px"><table class="lt"><thead><tr><th>Pessoa</th><th>Ação</th><th>Acesso</th><th>Data e hora</th></tr></thead><tbody>${linhas||'<tr><td colspan="4">Nenhuma atividade registrada.</td></tr>'}</tbody></table></div>`;
+  const car=ATIV===null;if(car)carregarAtiv();
+  const linhas=car?'<tr><td colspan="4">Carregando…</td></tr>':ATIV.map(a=>`<tr><td>${esc(nm('membros',a.membro_id)||a.membro_id)}</td><td>${a.tipo==='entrada'?'Entrou':'Saiu'}</td><td>${a.tipo==='entrada'?esc(a.dispositivo||'—'):'—'}</td><td>${esc(new Date(a.quando).toLocaleString('pt-BR'))}</td></tr>`).join('')||'<tr><td colspan="4">Nenhuma atividade no período.</td></tr>';
+  return `<div class="ph"><h1 style="flex:1">Atividade da equipe</h1><a class="btn sec" href="#equipe">Voltar</a></div><div class="meta">Entradas e saídas no sistema. Dono e administrador veem todos; o gestor vê quem participa dos seus projetos.</div>
+  <div class="ph" style="flex-wrap:wrap;gap:10px;margin-top:14px"><label class="small">De <input type="datetime-local" id="atIni" value="${esc(ATIV_FILTRO.ini)}"></label><label class="small">até <input type="datetime-local" id="atFim" value="${esc(ATIV_FILTRO.fim)}"></label><button class="btn sec" id="atFiltrar">Filtrar</button><button class="btn sec" id="atLimpar">Limpar</button><button class="btn" id="atPdf">Gerar relatório em PDF</button></div>
+  <div class="card scroll" style="padding:0;margin-top:16px"><table class="lt"><thead><tr><th>Pessoa</th><th>Ação</th><th>Acesso</th><th>Data e hora</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
+}
+let PDF_JS=null;
+function carregarPdfJs(){
+  if(window.jspdf)return Promise.resolve(window.jspdf.jsPDF);
+  if(!PDF_JS)PDF_JS=new Promise((ok,err)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js';sc.onload=()=>ok(window.jspdf.jsPDF);sc.onerror=()=>{PDF_JS=null;err(new Error('biblioteca de PDF indisponível'))};document.head.appendChild(sc)});
+  return PDF_JS;
+}
+async function gerarPdfAtiv(){
+  if(!ATIV)return;
+  try{
+    const JsPDF=await carregarPdfJs();
+    const doc=new JsPDF({unit:'mm',format:'a4'}),W=210,M=15;
+    const cols=[{h:'Pessoa',x:M,w:70},{h:'Ação',x:M+72,w:22},{h:'Acesso',x:M+96,w:24},{h:'Data e hora',x:M+122,w:50}];
+    const fmtDT=v=>new Date(v).toLocaleString('pt-BR');
+    let y=M;
+    doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('Relatório de atividade da equipe',M,y);y+=7;
+    doc.setFont('helvetica','normal');doc.setFontSize(9);
+    doc.text('Período: '+(ATIV_FILTRO.ini?fmtDT(ATIV_FILTRO.ini):'início')+' até '+(ATIV_FILTRO.fim?fmtDT(ATIV_FILTRO.fim):'agora'),M,y);y+=5;
+    doc.text('Gerado em '+new Date().toLocaleString('pt-BR')+' · '+ATIV.length+' registro(s)',M,y);y+=8;
+    const cab=()=>{doc.setFont('helvetica','bold');cols.forEach(c=>doc.text(c.h,c.x,y));y+=2;doc.line(M,y,W-M,y);y+=5;doc.setFont('helvetica','normal')};
+    cab();
+    if(!ATIV.length){doc.text('Nenhuma atividade no período.',M,y)}
+    for(const a of ATIV){
+      if(y>280){doc.addPage();y=M;cab()}
+      const vals=[nm('membros',a.membro_id)||a.membro_id,a.tipo==='entrada'?'Entrou':'Saiu',a.tipo==='entrada'?(a.dispositivo||'—'):'—',fmtDT(a.quando)];
+      cols.forEach((c,i)=>doc.text(String(vals[i]),c.x,y,{maxWidth:c.w}));
+      y+=6;
+    }
+    const d=new Date(),pad=n=>String(n).padStart(2,'0');
+    doc.save(`atividade-equipe-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.pdf`);
+  }catch(e){note='Não foi possível gerar o PDF ('+(e.message||e)+').';render()}
 }
 async function init(){
   const timer=setTimeout(()=>{if(loaded!==63){note='O servidor ainda não respondeu. Os dados aparecerão assim que a conexão voltar.';render()}},10000);
@@ -787,6 +822,9 @@ function bindAll(){
   const m=document.body,pid=route().startsWith('p-')?route().slice(2):'',p=by('projetos',pid);
   const on=(sel,ev,fn)=>m.querySelectorAll(sel).forEach(el=>el['on'+ev]=x=>fn(el,x));
   on('[data-emp]','click',b=>{U.emp=b.dataset.emp&&U.emp!==b.dataset.emp?b.dataset.emp:null;render()});
+  on('#atFiltrar','click',()=>{ATIV_FILTRO={ini:document.getElementById('atIni').value,fim:document.getElementById('atFim').value};ATIV=null;render()});
+  on('#atLimpar','click',()=>{ATIV_FILTRO={ini:'',fim:''};ATIV=null;render()});
+  on('#atPdf','click',()=>gerarPdfAtiv());
   on('[data-kpi]','click',b=>{U.kpi=U.kpi===b.dataset.kpi?null:b.dataset.kpi;render()});
   on('#main [data-st]','click',b=>{U.st=U.st===b.dataset.st?null:b.dataset.st;render()});
   on('[data-go]','click',b=>location.hash=b.dataset.go);
