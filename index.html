@@ -655,7 +655,7 @@ function gerarRelatorio(tipo,id,sel){
   const css='body{font-family:Arial,sans-serif;color:#222;margin:24px}h1{font-size:20px}h2{font-size:16px;border-bottom:1px solid #ccc;padding-bottom:4px;margin-top:22px}h3{font-size:13px;margin:14px 0 4px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ccc;padding:5px;text-align:left;vertical-align:top}th{background:#f2f4f7}.ico{display:inline-block;background:#e6f0ff;color:#0073ea;font-weight:700;padding:2px 6px;border-radius:4px;font-size:10px}@media print{@page{margin:14mm}}';
   const w=window.open('','_blank');if(!w){toast('O navegador bloqueou a janela. Permita pop-ups para gerar o PDF');return}
   w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>${css}</style></head><body>${h}</body></html>`);
-  w.document.close();setTimeout(()=>w.print(),400);
+  w.document.close();w.document.title=titulo;setTimeout(()=>{w.document.title=titulo;w.focus();w.print()},700);
 }
 async function iniciarSala(p){
   if(gravacao){toast('A sala já está gravando');return}
