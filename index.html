@@ -644,10 +644,12 @@ function vProjeto(id){
   const p=by('projetos',id);if(!p)return `<div class="empty">Projeto não encontrado. <a href="#projetos">Voltar</a></div>`;
   const e=by('empresas',p.empresaId),E=etapasOf(id),pr=projProg(p),u=projUpd(p),l=isLate(p),t=timePct(p);
   const nFiles=(p.anexos||[]).length+E.reduce((s,x)=>s+(x.anexos||[]).length,0);
+  const exc=p.status==='excluido'?`<div class="card" style="margin-top:12px;border-left:4px solid #8d939b"><p style="margin:0 0 10px"><b>Projeto na pasta Excluídos.</b> As tarefas dele também foram excluídas. Ao retomar, elas voltam.</p><div class="tools"><button class="btn" id="resP">Retomar projeto</button>${isAdm()?'<button class="btn sec" id="hardP">Excluir em definitivo</button>':''}</div></div>`:'';
   const tabs=[['quadro','Quadro principal'],['kanban','Kanban'],['crono','Cronograma'],['metas','Metas ('+metasOf(p).length+')'],['geral','Visão geral'],['arquivos','Arquivos ('+nFiles+')'],['sala','Sala de reunião']];
   const view={quadro:vBoard,kanban:vKanban,crono:vCrono,metas:vMetas,geral:vGeral,arquivos:vArquivos,sala:vSala}[U.ptab]||vBoard;
   return `<div class="ph"><span class="dot" style="background:${esc(e?.cor||'#999')}"></span><span class="small">${esc(e?.nome||'—')}</span></div>
   <div class="ph" style="margin-top:4px"><h1 style="flex:1">${esc(p.nome)}</h1><span class="tag" style="background:${l?'#e2445c':ST[p.status]?.c}">${l?'Atrasado':esc(ST[p.status]?.n)}</span><span class="tag" style="background:${PR[p.prioridade||'media'].c}">Prioridade ${PR[p.prioridade||'media'].n.toLowerCase()}</span><button class="btn sec" data-rel="projeto:${esc(p.id)}">Relatório</button><button class="btn sec" data-act="editProj">${IC.edit} Editar projeto</button></div>
+  ${exc}
   <div class="meta"><span class="who" style="padding:0;width:auto">${av(p.gestorId)}<span>Gestor <b>${esc(nm('membros',p.gestorId))}</b></span></span><span>Prazo <b>${fmt(p.inicio)} – ${fmt(p.fim)}</b></span><span>Orçamento <b>${money(p.orcamento)}</b> · tarefas ${money(E.reduce((s,x)=>s+(+x.orcamento||0),0))}</span><span style="display:inline-flex;align-items:center;gap:8px">Progresso <b>${pr}%</b><span class="prog" style="width:110px;display:inline-block"><b style="width:${pr}%"></b><i style="left:${t}%"></i></span></span><span>Última atualização <b>${ago(u.t)}</b>${u.w?' por '+esc(nm('membros',u.w)):''}</span></div>
   <div class="vtabs">${tabs.map(([k,lb])=>`<button data-tab="${k}" class="${U.ptab===k?'on':''}">${lb}</button>`).join('')}</div>${view(p,E)}`;
 }
@@ -884,6 +886,8 @@ function bindAll(){
   on('[data-emp]','click',b=>{U.emp=b.dataset.emp&&U.emp!==b.dataset.emp?b.dataset.emp:null;render()});
   on('#dashCsv','click',()=>exportDashCsv());
   on('#ativarAvisos','click',()=>ativarAvisosCelular());
+  on('#resP','click',async()=>{const pid=route().slice(2),p=by('projetos',pid);if(!p)return;for(const x of etapasOf(p.id))if(x.status==='excluido'&&x.excluidoAntes){const{excluidoAntes,...r}=x;await save('etapas',{...r,status:excluidoAntes})}const{statusAntesExclusao,...rp}=p;await save('projetos',{...rp,status:statusAntesExclusao||'planejamento'});toast('Projeto retomado, com suas tarefas')});
+  on('#hardP','click',async b=>{if(!isAdm())return toast('Somente Administradores e Donos excluem em definitivo');if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar exclusão definitiva';return}const p=by('projetos',route().slice(2));if(!p)return;for(const x of etapasOf(p.id))await del('etapas',x.id);await del('projetos',p.id);toast('Projeto excluído em definitivo');location.hash='projetos'});
   on('#dupProj','click',async()=>{
     const src=by('projetos',pid);if(!src)return;
     const np={...src,id:uid(),nome:src.nome+' (cópia)'};
@@ -1052,7 +1056,7 @@ function projForm(p){
     if(isNew){location.hash='p-'+p.id;await avisar(d._multi('equipe'),`Você foi incluído no projeto "${d.nome}"`,p.id,'')}else if(p.status!==d.status)await avisar([d.gestorId,...d._multi('equipe')],`Projeto "${d.nome}" mudou de situação: ${ST[p.status]?.n||'—'} → ${ST[d.status].n}`,p.id,'');toast('Projeto salvo')},
   p.nome?`<button type="button" class="btn sec" id="delP">Excluir projeto</button>`:'');
   const sync=()=>{const sel=[...document.querySelectorAll('#mf [name=setores]:checked')].map(x=>x.value);document.querySelectorAll('#mf [name=equipe]').forEach(cb=>{const lb=cb.closest('label'),ok=sel.includes(lb.dataset.setor);lb.hidden=!ok;if(!ok)cb.checked=false})};document.querySelectorAll('#mf [name=setores]').forEach(c=>c.onchange=sync);sync();
-  const b=$('#delP');if(b)b.onclick=async()=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar exclusão';return}await save('projetos',{...p,status:'excluido'});close();toast('Projeto marcado como excluído')};
+  const b=$('#delP');if(b)b.onclick=async()=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar exclusão';return}for(const x of etapasOf(p.id))if(x.status!=='excluido')await save('etapas',{...x,status:'excluido',excluidoAntes:x.status});await save('projetos',{...p,status:'excluido',statusAntesExclusao:p.status});close();toast('Projeto movido para Excluídos, com as tarefas')};
 }
 const foneMask=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,11);if(d.length<=2)return d?'('+d:'';if(d.length<=6)return '('+d.slice(0,2)+') '+d.slice(2);if(d.length<=10)return '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6);return '('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7)};
 function membroForm(m,after){
