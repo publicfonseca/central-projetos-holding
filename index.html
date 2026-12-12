@@ -951,7 +951,7 @@ const upr=$('#updP');if(upr)upr.oninput=()=>$('#updPV').textContent=upr.value+'%
       for(const n of S.notificacoes.filter(n=>pids.has(n.projetoId)))await del('notificacoes',n.id);
       for(const c of ['etapas','projetos','membros','setores','empresas'])for(const x of S[c].filter(x=>c==='etapas'?(isEx(x)||pids.has(x.projetoId)):isEx(x)))await del(c,x.id);
       if(EX.test(me()))setMe('');toast('Dados de exemplo removidos');render()},newProj:()=>projForm(),editProj:()=>projForm(p),newEtapa:async()=>{const e=await newEtapa(pid);U.drawer=e.id;U.dtab='upd';render();setTimeout(()=>{const d=$('#dName');if(d){d.focus();d.select()}},50)},newMembro:()=>membroForm(),
-    newMeta:()=>{const nid=uid();U.mdraft={pid:p.id,rows:[...mRows(),{id:nid,texto:'Nova meta',inicio:ymd(today()),prazo:p.fim,status:'planejamento',progresso:0,responsavelId:p.gestorId}]};U.medit=[...(U.medit||[]),nid];render()},
+    newMeta:()=>{const nid=uid();U.mdraft={pid:p.id,rows:[...mRows(),{id:nid,texto:'Nova meta',inicio:p.inicio||ymd(today()),prazo:p.fim,status:'planejamento',progresso:0,responsavelId:p.gestorId}]};U.medit=[...(U.medit||[]),nid];render()},
     saveMetas:async()=>{if(!(U.mdraft&&U.mdraft.pid===p.id))return;const rows=U.mdraft.rows;U.mdraft=null;U.medit=[];await save('projetos',{...p,metas:rows});toast('Metas salvas')},
     cancelMetas:()=>{U.mdraft=null;U.medit=[];render()},
     readAll:async()=>{for(const n of S.notificacoes.filter(n=>n.membroId===me()&&!n.lida))await save('notificacoes',{...n,lida:true},false)},
