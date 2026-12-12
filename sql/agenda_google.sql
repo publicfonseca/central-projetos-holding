@@ -8,4 +8,4 @@ alter table public.agenda_google enable row level security;
 -- sem políticas: só o servidor (service role) lê ou grava.
 
 select cron.unschedule('sincronizar-agenda') where exists (select 1 from cron.job where jobname = 'sincronizar-agenda');
-select cron.schedule('sincronizar-agenda', '*/15 * * * *', $$ select net.http_post(url := 'https://<PROJETO>.supabase.co/functions/v1/sincronizar-agenda', headers := jsonb_build_object('x-aviso-token', (select decrypted_secret from vault.decrypted_secrets where name = 'aviso_token'))) $$);
+select cron.schedule('sincronizar-agenda', '*/15 * * * *', $$ select net.http_post(url := 'https://ieankkptijpxdqzhpiyt.supabase.co/functions/v1/sincronizar-agenda', headers := jsonb_build_object('x-aviso-token', (select decrypted_secret from vault.decrypted_secrets where name = 'aviso_token'))) $$);

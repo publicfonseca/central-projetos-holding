@@ -987,7 +987,7 @@ function vPerfil(){
   return `<h1>Perfil</h1><div class="meta">Seus dados e acesso no sistema</div>
   <div class="card" style="margin-top:16px"><span class="who" style="padding:0">${av(m.id)}<span><b style="font-size:16px">${ponto(m.id)}${esc(m.nome)}</b><br><span class="small">${esc(m.funcao||'')} · ${esc(nm('setores',m.setorId))}</span></span></span>
   <p class="small" style="margin:12px 0 0">E-mail: <b>${esc(m.email||'—')}</b><br>Telefone: <b>${esc(m.telefone||'—')}</b><br>Função de acesso: <b>${esc(PAP[m.papelAcesso||'operador'])}</b><br>Projetos que participo: <b>${meusProjetos().length}</b></p>
-  <div class="tools" style="margin-top:12px"><button class="btn sec" data-medit="${esc(m.id)}">${IC.edit} Editar meus dados</button><a class="btn sec" href="#meus">Ver projetos que participo</a> <button class="btn sec" id="ativarAvisos" title="Recebe avisos de inatividade neste aparelho">Ativar avisos no celular</button></div></div>
+  <div class="tools" style="margin-top:12px"><button class="btn sec" data-medit="${esc(m.id)}">${IC.edit} Editar meus dados</button><a class="btn sec" href="#meus">Ver projetos que participo</a> <button class="btn sec" id="ativarAvisos" title="Recebe avisos de inatividade neste aparelho">Ativar avisos no celular</button> <a class="btn sec" target="_self" href="https://ieankkptijpxdqzhpiyt.supabase.co/functions/v1/google-agenda-iniciar?membro=${encodeURIComponent(m.id)}&site=${encodeURIComponent(location.origin)}" title="Cria os prazos das suas tarefas na sua Agenda Google">Conectar Google Agenda</a></div></div>
   `;
 }
 function vMeus(){
