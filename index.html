@@ -1071,12 +1071,12 @@ const foneMask=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,11);if(d.leng
 function membroForm(m,after){
   m=m||{id:uid()};
   const close=modal(m.nome?'Editar pessoa':'Nova pessoa',`
-  <label class="full">Nome<input name="nome" required value="${esc(m.nome)}"></label>
-  <label>Função<input name="funcao" value="${esc(m.funcao)}"></label>
-  <label>Setor<select name="setorId">${opts('setores',m.setorId,'—')}</select></label>
+  <label class="full">Nome *<input name="nome" required value="${esc(m.nome)}"></label>
+  <label>Função *<input name="funcao" required value="${esc(m.funcao)}"></label>
+  <label>Setor *<select name="setorId" required>${opts('setores',m.setorId,'—')}</select></label>
   <label>E-mail *<input type="email" name="email" required value="${esc(m.email)}"></label>
   <label>Telefone (WhatsApp) *<input type="tel" name="telefone" required inputmode="numeric" maxlength="15" value="${esc(m.telefone)}" placeholder="(XX) XXXXX-XXXX"></label>${isAdm()?`<label>Função de acesso<select name="papelAcesso">${Object.entries(PAP).map(([k,v])=>`<option value="${k}"${(m.papelAcesso||'operador')===k?' selected':''}>${v}</option>`).join('')}</select></label>`:''}`,
-  async d=>{const em=String(d.email||'').trim().toLowerCase(),tel=String(d.telefone||'').replace(/\D/g,'');if(tel.length!==11)throw new Error('o telefone precisa ter 11 números: (XX) XXXXX-XXXX');if(S.membros.some(x=>x.id!==m.id&&String(x.email||'').trim().toLowerCase()===em))throw new Error('já existe uma pessoa com este e-mail');if(S.membros.some(x=>x.id!==m.id&&String(x.telefone||'').replace(/\D/g,'')===tel))throw new Error('já existe uma pessoa com este telefone');await save('membros',{...m,nome:d.nome,funcao:d.funcao,setorId:d.setorId,email:em,telefone:foneMask(tel),...(d.papelAcesso?{papelAcesso:d.papelAcesso}:{})},false);toast('Pessoa salva');after&&after(m.id)},
+  async d=>{if(!String(d.nome||'').trim()||!String(d.funcao||'').trim()||!d.setorId||!String(d.email||'').trim()||!String(d.telefone||'').trim())throw new Error('preencha todos os dados da pessoa: nome, função, setor, e-mail e telefone');const em=String(d.email||'').trim().toLowerCase(),tel=String(d.telefone||'').replace(/\D/g,'');if(tel.length!==11)throw new Error('o telefone precisa ter 11 números: (XX) XXXXX-XXXX');if(S.membros.some(x=>x.id!==m.id&&String(x.email||'').trim().toLowerCase()===em))throw new Error('já existe uma pessoa com este e-mail');if(S.membros.some(x=>x.id!==m.id&&String(x.telefone||'').replace(/\D/g,'')===tel))throw new Error('já existe uma pessoa com este telefone');await save('membros',{...m,nome:d.nome,funcao:d.funcao,setorId:d.setorId,email:em,telefone:foneMask(tel),...(d.papelAcesso?{papelAcesso:d.papelAcesso}:{})},false);toast('Pessoa salva');after&&after(m.id)},
   (m.nome&&isAdm()&&m.email&&S.membros.some(x=>x.id===m.id)?`<button type="button" class="btn sec" id="convM">Enviar convite</button>`:'')+(m.nome?`<button type="button" class="btn sec" id="delM">Remover</button>`:''));
   const fone=$('#mf input[name=telefone]');if(fone)fone.oninput=()=>{fone.value=foneMask(fone.value)};
   const b=$('#delM');if(b)b.onclick=async()=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Confirmar';return}await del('membros',m.id);close()};
