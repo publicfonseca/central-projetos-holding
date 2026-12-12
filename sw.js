@@ -27,7 +27,7 @@ self.addEventListener('fetch',e=>{
 
 /* avisos push (inatividade): toca no celular/computador mesmo com o app fechado */
 self.addEventListener('push',e=>{
-  let d={title:'Projects',body:'Você tem uma nova notificação.',url:'/'};
+  let d={title:'Projects Holding',body:'Você tem uma nova notificação.',url:'/'};
   try{d={...d,...e.data.json()}}catch(x){}
   e.waitUntil(self.registration.showNotification(d.title,{body:d.body,icon:'/icons/icon-192.png',badge:'/icons/icon-192.png',data:{url:d.url}}));
 });

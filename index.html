@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Projects</title>
+<title>Projects Holding</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0d1b33">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Projects">
+<meta name="apple-mobile-web-app-title" content="Projects Holding">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="claude:search" content="Sistema corporativo de gestão de projetos para um grupo de empresas, no estilo de quadro de trabalho: tarefas em grupos com colunas coloridas de status e prioridade, responsável, prazo, notas, orçamento, arquivos, cronograma e última atualização. Tem visões de quadro, kanban, cronograma tipo Gantt, metas com prazos, arquivos por participante e setor, sala de reunião e painel executivo da holding. Parecido com Monday, Asana ou um PMO corporativo.">
@@ -300,7 +300,7 @@ h1{font-size:20px;line-height:1.25}
 <body>
 <header class="top">
   <button class="ib mbtn" id="sbBtn" aria-label="Menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-  <div class="logo"><img src="/icons/icon-192.png" alt="Projects" width="28" height="28" style="border-radius:8px;flex:none"><span>Projects</span></div>
+  <div class="logo"><img src="/icons/icon-192.png" alt="Projects Holding" width="28" height="28" style="border-radius:8px;flex:none"><span>Projects Holding</span></div>
   <div class="gsearch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Pesquise o que quiser…  (Ctrl K)" autocomplete="off" aria-label="Busca"><div class="results" id="res" hidden></div></div>
   <a class="ib" href="#alertas" aria-label="Notificações" id="bell"></a>
   <button class="ib" id="meBtn" aria-label="Seu perfil"></button>
@@ -545,7 +545,7 @@ async function newEtapa(pid,preset={}){
 /* ================= painel da holding ================= */
 const grpOf=p=>p.status==='excluido'?'excl':p.status==='concluido'?'conc':isLate(p)?'atr':'ok';
 function vDash(){
-  if(!S.projetos.length&&!S.empresas.length)return `<h1>Bem-vindo ao Projects</h1><div class="meta">Ainda não há dados no servidor.</div><div class="card" style="margin-top:16px"><p>Comece cadastrando empresas, setores e equipe, ou carregue um exemplo completo para conhecer o sistema.</p><div class="tools">${conta.canEdit||mode==='local'?'<button class="btn sec" data-act="seed">Carregar dados de exemplo</button>':''}<a class="btn" href="#cadastros">Começar pelos cadastros</a></div></div>`;
+  if(!S.projetos.length&&!S.empresas.length)return `<h1>Bem-vindo ao Projects Holding</h1><div class="meta">Ainda não há dados no servidor.</div><div class="card" style="margin-top:16px"><p>Comece cadastrando empresas, setores e equipe, ou carregue um exemplo completo para conhecer o sistema.</p><div class="tools">${conta.canEdit||mode==='local'?'<button class="btn sec" data-act="seed">Carregar dados de exemplo</button>':''}<a class="btn" href="#cadastros">Começar pelos cadastros</a></div></div>`;
   const P=S.projetos.filter(p=>!U.emp||p.empresaId===U.emp),ativos=P.filter(isOpen),late=ativos.filter(isLate);
   const K=[['tot','Projetos',P.length,'#323338',()=>true],['and','Em andamento',ativos.length,'#fdab3d',isOpen],['ok','Dentro do prazo',ativos.length-late.length,'#00c875',p=>isOpen(p)&&!isLate(p)],['atr','Atrasados',late.length,'#e2445c',isLate],['exc','Excluídos',P.filter(p=>p.status==='excluido').length,'#8d939b',p=>p.status==='excluido']];
   const kf=K.find(k=>k[0]===U.kpi);
@@ -1064,7 +1064,7 @@ res.onclick=e=>{if(e.target.closest('a')){res.hidden=true;q.value=''}};
 const seen=new Set();let primed=false;
 setInterval(()=>{const u=me(),N=S.notificacoes.filter(n=>n.membroId===u&&!n.lida);
   if(!primed){N.forEach(n=>seen.add(n.id));primed=loaded===63||mode==='local';return}
-  N.filter(n=>!seen.has(n.id)).forEach(n=>{seen.add(n.id);toast(n.texto);try{if(Notification.permission==='granted')new Notification('Projects',{body:n.texto})}catch(e){}})},3000);
+  N.filter(n=>!seen.has(n.id)).forEach(n=>{seen.add(n.id);toast(n.texto);try{if(Notification.permission==='granted')new Notification('Projects Holding',{body:n.texto})}catch(e){}})},3000);
 
 /* ================= dados de exemplo (só a pedido) ================= */
 async function seed(){

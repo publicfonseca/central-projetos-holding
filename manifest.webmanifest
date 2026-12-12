@@ -1,6 +1,6 @@
 {
-  "name": "Projects",
-  "short_name": "Projects",
+  "name": "Projects Holding",
+  "short_name": "Projects Holding",
   "description": "Gestão de projetos, tarefas, equipe e reuniões da holding.",
   "id": "/",
   "start_url": "/",
