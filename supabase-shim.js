@@ -140,7 +140,17 @@
       doc(id) {
         return {
           async set(obj) {
-            const { error } = await sb.from(path).upsert({ id, data: obj, updated_at: new Date().toISOString() });
+            const row = { id, data: obj, updated_at: new Date().toISOString() };
+            // Aviso novo: insert simples. O upsert exige leitura da linha e bloqueia aviso para outra pessoa.
+            if (path === 'notificacoes') {
+              const ins = await sb.from(path).insert(row);
+              if (!ins.error) return;
+              if (ins.error.code !== '23505') throw ins.error;
+              const upd = await sb.from(path).update(row).eq('id', id);
+              if (upd.error) throw upd.error;
+              return;
+            }
+            const { error } = await sb.from(path).upsert(row);
             if (error) throw error;
           },
           async delete() {
