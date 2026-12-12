@@ -521,7 +521,7 @@ const setorPop=(p,novo)=>{const lst=p?.setores?.length?S.setores.filter(s=>p.set
 
 /* ================= etapas: gravar ================= */
 const logp=(e,txt)=>{e.log=[{t:Date.now(),by:me(),txt},...(e.log||[])].slice(0,1000)};
-async function notify(membroId,texto,projetoId,etapaId,comEmail=false){if(!membroId)return;const m=by('membros',membroId);await save('notificacoes',{id:uid(),membroId,texto,projetoId,etapaId,t:Date.now(),lida:false,email:m?.email||'',enviarEmail:comEmail&&!!m?.email},false)}
+async function notify(membroId,texto,projetoId,etapaId,comEmail=false){if(!membroId)return;const m=by('membros',membroId);await save('notificacoes',{id:uid(),membroId,texto,projetoId,etapaId,t:Date.now(),lida:false,email:m?.email||'',enviarEmail:comEmail&&!!m?.email,pushPendente:true},false)}
 async function avisar(ids,texto,projetoId,etapaId=''){for(const id of [...new Set(ids.filter(Boolean))])if(id!==me())await notify(id,texto,projetoId,etapaId,true)}
 async function setEtapa(id,patch,txt){
   const before=by('etapas',id);if(!before)return;
@@ -531,6 +531,9 @@ async function setEtapa(id,patch,txt){
   const p=projOf(n);
   if(n.responsavelId!==before.responsavelId&&isOpen(n))await notify(n.responsavelId,`Tarefa "${n.nome}" do projeto "${p?.nome}" está com você`,n.projetoId,n.id,true);
   for(const v of (n.colab||[]).filter(x=>x!==n.responsavelId&&!(before.colab||[]).includes(x)))await notify(v,`Você foi incluído na tarefa "${n.nome}" do projeto "${p?.nome}"`,n.projetoId,n.id,true);
+  if(patch.updates&&patch.updates.length>(before.updates||[]).length)await avisar([n.responsavelId,...(n.colab||[])],`Nova atualização na tarefa "${n.nome}" do projeto "${p?.nome}"`,n.projetoId,n.id);
+  if(n.progresso>=100&&(before.progresso||0)<100&&n.status!=='concluido')await avisar([n.responsavelId],`A tarefa "${n.nome}" chegou a 100%. Confirme a conclusão marcando-a como concluída.`,n.projetoId,n.id);
+  if(n.status==='concluido'&&before.status!=='concluido'){const todas=etapasOf(n.projetoId).filter(x=>x.status!=='excluido');if(todas.length&&todas.every(x=>x.status==='concluido'))await avisar([p?.gestorId],`Todas as tarefas do projeto "${p?.nome}" estão concluídas. Você pode encerrar o projeto.`,n.projetoId,'')}
   if(n.status!==before.status)await avisar([n.responsavelId,p?.gestorId,...(p?.equipe||[])],`Tarefa "${n.nome}" do projeto "${p?.nome}" mudou de status: ${ST[before.status]?.n||'—'} → ${ST[n.status]?.n||'—'}`,n.projetoId,n.id);
   if(n.status==='concluido'&&before.status!=='concluido'){
     const nx=etapasOf(n.projetoId).filter(e=>e.id!==n.id&&(e.ordem||0)>=(n.ordem||0)&&['planejamento','pendente'].includes(e.status)).sort((a,b)=>(a.ordem||0)-(b.ordem||0))[0];
