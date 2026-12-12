@@ -530,6 +530,7 @@ async function setEtapa(id,patch,txt){
   await save('etapas',n);
   const p=projOf(n);
   if(n.responsavelId!==before.responsavelId&&isOpen(n))await notify(n.responsavelId,`Tarefa "${n.nome}" do projeto "${p?.nome}" está com você`,n.projetoId,n.id,true);
+  for(const v of (n.colab||[]).filter(x=>x!==n.responsavelId&&!(before.colab||[]).includes(x)))await notify(v,`Você foi incluído na tarefa "${n.nome}" do projeto "${p?.nome}"`,n.projetoId,n.id,true);
   if(n.status!==before.status)await avisar([n.responsavelId,p?.gestorId,...(p?.equipe||[])],`Tarefa "${n.nome}" do projeto "${p?.nome}" mudou de status: ${ST[before.status]?.n||'—'} → ${ST[n.status]?.n||'—'}`,n.projetoId,n.id);
   if(n.status==='concluido'&&before.status!=='concluido'){
     const nx=etapasOf(n.projetoId).filter(e=>e.id!==n.id&&(e.ordem||0)>=(n.ordem||0)&&['planejamento','pendente'].includes(e.status)).sort((a,b)=>(a.ordem||0)-(b.ordem||0))[0];
@@ -539,7 +540,7 @@ async function setEtapa(id,patch,txt){
 async function newEtapa(pid,preset={}){
   const p=by('projetos',pid),E=etapasOf(pid);
   const e={id:uid(),projetoId:pid,nome:preset.nome||'Nova tarefa',status:'planejamento',prioridade:'media',progresso:0,orcamento:0,notas:'',anexos:[],updates:[],ordem:E.length+1,inicio:ymd(today()),fim:p?.fim||ymd(today()),...preset};
-  logp(e,'Tarefa criada');await save('etapas',e);return e;
+  logp(e,'Tarefa criada');await save('etapas',e);for(const v of (e.colab||[]).filter(x=>x!==e.responsavelId))await notify(v,`Você foi incluído na tarefa "${e.nome}" do projeto "${p?.nome}"`,e.projetoId,e.id,true);return e;
 }
 
 /* ================= painel da holding ================= */
@@ -925,7 +926,7 @@ const upr=$('#updP');if(upr)upr.oninput=()=>$('#updPV').textContent=upr.value+'%
     if(assets&&me()){inp.onchange=()=>finish([...inp.files]);inp.click();setTimeout(()=>{if(!inp.files.length&&!$('#dSkip')){const b=document.createElement('button');b.id='dSkip';b.className='btn sec sm';b.textContent='Concluir sem anexo';b.onclick=()=>finish([]);dd.after(b)}},400)}else finish([])};
   const dl=$('#dDel');if(dl)dl.onclick=()=>{if(dl.dataset.armed){const id=U.drawer;U.drawer=null;del('etapas',id);toast('Tarefa removida')}else{dl.dataset.armed=1;dl.textContent='Confirmar remoção'}};
   on('[data-dnew]','click',b=>{const e=by('etapas',U.drawer),pj=projOf(e);if(b.dataset.dnew==='membro'){const fora=S.membros.filter(m=>m.id!==pj.gestorId&&!(pj.equipe||[]).includes(m.id));return pop(b,fora.length?fora.map(m=>`<button class="opt" data-v="${esc(m.id)}">${av(m.id)}<span>${esc(m.nome)}<br><span class="small">${esc(nm('setores',m.setorId))}</span></span></button>`).join(''):'<div class="small" style="padding:8px">Todos já estão no projeto.</div>',async v=>{const mSet=by('membros',v)?.setorId,sets=pj.setores||[];await save('projetos',{...pj,equipe:[...(pj.equipe||[]),v],setores:mSet&&!sets.includes(mSet)?[...sets,mSet]:sets});setEtapa(e.id,{responsavelId:v},'Responsável: '+nm('membros',v))})}const fora=S.setores.filter(s=>!(pj.setores||[]).includes(s.id));pop(b,fora.length?fora.map(s=>`<button class="opt" data-v="${esc(s.id)}">${esc(s.nome)}</button>`).join(''):'<div class="small" style="padding:8px">Todos os setores já estão no projeto.</div>',async v=>{await save('projetos',{...pj,setores:[...(pj.setores||[]),v]});setEtapa(e.id,{setorId:v},'Setor: '+nm('setores',v))})});
-  on('[data-colab-add]','click',b=>{const e=by('etapas',U.drawer);const ids=e.colab||[],pj=projOf(e),ps=pj?.setores||[],lst=S.membros.filter(m=>m.id!==e.responsavelId&&!ids.includes(m.id)&&(!ps.length||ps.includes(m.setorId))).sort((x,y)=>x.nome.localeCompare(y.nome));pop(b,lst.length?lst.map(m=>`<button class="opt" data-v="${esc(m.id)}">${av(m.id)}<span>${esc(m.nome)}<br><span class="small">${esc(nm('setores',m.setorId))}</span></span></button>`).join(''):'<div class="small" style="padding:8px">Não há mais integrantes disponíveis nos setores do projeto.</div>',async v=>{await setEtapa(e.id,{colab:[...ids,v]},'Integrante incluído: '+nm('membros',v));await notify(v,`Você foi incluído na tarefa "${e.nome}" do projeto "${projOf(e)?.nome}"`,e.projetoId,e.id,true)})});
+  on('[data-colab-add]','click',b=>{const e=by('etapas',U.drawer);const ids=e.colab||[],pj=projOf(e),ps=pj?.setores||[],lst=S.membros.filter(m=>m.id!==e.responsavelId&&!ids.includes(m.id)&&(!ps.length||ps.includes(m.setorId))).sort((x,y)=>x.nome.localeCompare(y.nome));pop(b,lst.length?lst.map(m=>`<button class="opt" data-v="${esc(m.id)}">${av(m.id)}<span>${esc(m.nome)}<br><span class="small">${esc(nm('setores',m.setorId))}</span></span></button>`).join(''):'<div class="small" style="padding:8px">Não há mais integrantes disponíveis nos setores do projeto.</div>',async v=>{await setEtapa(e.id,{colab:[...ids,v]},'Integrante incluído: '+nm('membros',v))})});
   on('[data-colab-del]','click',b=>{const e=by('etapas',U.drawer),id=b.dataset.colabDel;setEtapa(e.id,{colab:(e.colab||[]).filter(x=>x!==id)},'Integrante removido: '+nm('membros',id))});
   on('[data-upd-edit]','click',b=>{U.editUpd=+b.dataset.updEdit;render()});
   on('[data-upd-cancel]','click',()=>{U.editUpd=null;render()});
