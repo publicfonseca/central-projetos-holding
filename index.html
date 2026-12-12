@@ -480,7 +480,7 @@ function drawChrome(){
 }
 $('#sbBtn').onclick=()=>$('#shell').classList.toggle('sbopen');
 $('#meBtn').onclick=e=>pop(e.currentTarget,`<div class="small" style="padding:4px 8px">Você está como<br><b>${esc(nm('membros',me())||'—')}</b></div><button class="opt" data-v="perfil">${IC.edit}<span>Perfil</span></button><button class="opt" data-v="meus">${IC.proj}<span>Projetos que participo</span></button><button class="opt" data-v="sair"><span>Sair do sistema</span></button>`,v=>{if(v==='sair')sair();else location.hash=v});
-addEventListener('hashchange',()=>{U.ptab='quadro';U.drawer=null;$('#shell').classList.remove('sbopen');render();scrollTo(0,0)});
+addEventListener('hashchange',()=>{U.mdraft=null;U.ptab='quadro';U.drawer=null;$('#shell').classList.remove('sbopen');render();scrollTo(0,0)});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#q').focus()}if(e.key==='Escape'){closePop();if(U.drawer){U.drawer=null;render()}}});
 
 const setupPendente=()=>!!CFG&&!CFG.configurada&&mode==='servidor'&&isAdm();
@@ -709,8 +709,8 @@ function vCrono(p,E){
   return boardTools(p)+gantt(rows,metasOf(p).filter(m=>m.prazo),G.map(g=>({k:g.k,n:g.n,c:g.c})));
 }
 function vMetas(p){
-  const M=metasOf(p);
-  return `<div class="tools"><button class="btn" data-act="newMeta">${IC.plus} Nova meta</button><span class="small">Cada meta tem prazo, responsável e evolução. Os prazos aparecem como losangos no cronograma.</span></div>
+  const dr=U.mdraft&&U.mdraft.pid===p.id,M=dr?U.mdraft.rows:metasOf(p);
+  return `<div class="tools"><button class="btn" data-act="newMeta">${IC.plus} Inserir meta</button>${dr?` <button class="btn" data-act="saveMetas">Salvar metas</button> <button class="btn sec" data-act="cancelMetas">Descartar</button> <span class="warn">Alterações não salvas</span>`:''}<span class="small">Cada meta tem prazo, responsável e evolução. Os prazos aparecem como losangos no cronograma.</span></div>
   <div class="grp" style="--gc:#a25ddc"><div class="tblw"><div class="tbl" style="min-width:1000px"><div class="r hd" style="grid-template-columns:minmax(240px,2fr) 130px 130px 130px 140px 200px 60px"><div>Meta</div><div>Responsável</div><div>Início</div><div>Prazo</div><div>Status</div><div>Evolução × prazo</div><div></div></div>
   ${M.map(m=>{const t=timePct({inicio:m.inicio||p.inicio,fim:m.prazo}),pg=+m.progresso||0,late=m.status!=='concluido'&&m.prazo&&pd(m.prazo)<today(),st=ST[m.status]||ST.planejamento;return `<div class="r it" data-meta="${esc(m.id)}" style="grid-template-columns:minmax(240px,2fr) 130px 130px 130px 140px 200px 60px"><div><input class="cin" data-mf="texto" value="${esc(m.texto)}" style="text-align:left"></div><div><button class="who" data-mpick="resp">${av(m.responsavelId)}<span>${esc(by('membros',m.responsavelId)?.nome.split(' ')[0]||'')}</span></button></div><div><input type="date" class="cin" data-mf="inicio" value="${esc(m.inicio||p.inicio)}"></div><div style="gap:2px;padding-left:6px">${late?`<span class="warn">${IC.alert}</span>`:''}<input type="date" class="cin" data-mf="prazo" value="${esc(m.prazo)}"></div><div><button class="cell" style="background:${st.c}" data-mpick="status">${st.n}</button></div><div style="flex-direction:column;align-items:stretch;padding:4px 10px;gap:3px"><input type="range" min="0" max="100" step="5" value="${pg}" data-mf="progresso" class="keep" aria-label="Evolução"><div class="prog"><b style="width:${pg}%;background:${pg<t-10&&m.status!=='concluido'?'#fdab3d':'#00c875'}"></b><i style="left:${t}%"></i></div><span class="small">${pg}% · ${Math.round(t)}% do prazo</span></div><div><button class="ib" data-mdel="${esc(m.id)}" title="Remover meta">${IC.x}</button></div></div>`}).join('')||'<div class="empty">Nenhuma meta ainda.</div>'}</div></div></div>`;
 }
@@ -927,10 +927,11 @@ function bindAll(){
   on('[data-drop]','dragleave',el=>el.classList.remove('dragover'));
   on('[data-drop]','drop',(el,ev)=>{ev.preventDefault();el.classList.remove('dragover');const id=ev.dataTransfer.getData('text/plain'),k=el.dataset.drop,e=by('etapas',id);if(e&&e.status!==k)setEtapa(id,{status:k},'Status alterado para '+ST[k].n)});
   // metas
-  const setMeta=(mid,patch)=>{const M=metasOf(p).map(x=>x.id===mid?{...x,...patch}:x);return save('projetos',{...p,metas:M})};
+  const mRows=()=>{if(!(U.mdraft&&U.mdraft.pid===p.id))U.mdraft={pid:p.id,rows:metasOf(p).map(x=>({...x}))};return U.mdraft.rows};
+  const setMeta=(mid,patch)=>{U.mdraft={pid:p.id,rows:mRows().map(x=>x.id===mid?{...x,...patch}:x)};render()};
   on('[data-mf]','change',el=>{const mid=el.closest('[data-meta]').dataset.meta,f=el.dataset.mf;el.blur();setMeta(mid,{[f]:f==='progresso'?+el.value:el.value,...(f==='progresso'&&+el.value===100?{status:'concluido'}:{})})});
   on('[data-mpick]','click',b=>{const mid=b.closest('[data-meta]').dataset.meta,mt=metasOf(p).find(x=>x.id===mid);if(b.dataset.mpick==='status')pop(b,swatches(ST,SK.filter(k=>k!=='excluido')),v=>setMeta(mid,{status:v,...(v==='concluido'?{progresso:100}:{})}));else pop(b,peoplePop(mt.responsavelId),v=>setMeta(mid,{responsavelId:v}))});
-  on('[data-mdel]','click',b=>{if(b.dataset.armed){save('projetos',{...p,metas:metasOf(p).filter(x=>x.id!==b.dataset.mdel)})}else{b.dataset.armed=1;b.style.color='#e2445c';b.title='Clique de novo para confirmar'}});
+  on('[data-mdel]','click',b=>{if(b.dataset.armed){U.mdraft={pid:p.id,rows:mRows().filter(x=>x.id!==b.dataset.mdel)};render()}else{b.dataset.armed=1;b.style.color='#e2445c';b.title='Clique de novo para confirmar'}});
   // arquivos
   on('[data-up]','change',el=>{const fs=[...el.files];if(fs.length)uploadFiles(fs,el.dataset.up)});
   on('[data-dropt]','dragover',(el,ev)=>{ev.preventDefault();el.classList.add('over')});
@@ -970,7 +971,9 @@ const upr=$('#updP');if(upr)upr.oninput=()=>$('#updPV').textContent=upr.value+'%
       for(const n of S.notificacoes.filter(n=>pids.has(n.projetoId)))await del('notificacoes',n.id);
       for(const c of ['etapas','projetos','membros','setores','empresas'])for(const x of S[c].filter(x=>c==='etapas'?(isEx(x)||pids.has(x.projetoId)):isEx(x)))await del(c,x.id);
       if(EX.test(me()))setMe('');toast('Dados de exemplo removidos');render()},newProj:()=>projForm(),editProj:()=>projForm(p),newEtapa:async()=>{const e=await newEtapa(pid);U.drawer=e.id;U.dtab='upd';render();setTimeout(()=>{const d=$('#dName');if(d){d.focus();d.select()}},50)},newMembro:()=>membroForm(),
-    newMeta:()=>save('projetos',{...p,metas:[...metasOf(p),{id:uid(),texto:'Nova meta',inicio:ymd(today()),prazo:p.fim,status:'planejamento',progresso:0,responsavelId:p.gestorId}]}),
+    newMeta:()=>{U.mdraft={pid:p.id,rows:[...mRows(),{id:uid(),texto:'Nova meta',inicio:ymd(today()),prazo:p.fim,status:'planejamento',progresso:0,responsavelId:p.gestorId}]};render()},
+    saveMetas:async()=>{if(!(U.mdraft&&U.mdraft.pid===p.id))return;const rows=U.mdraft.rows;U.mdraft=null;await save('projetos',{...p,metas:rows});toast('Metas salvas')},
+    cancelMetas:()=>{U.mdraft=null;render()},
     readAll:async()=>{for(const n of S.notificacoes.filter(n=>n.membroId===me()&&!n.lida))await save('notificacoes',{...n,lida:true},false)},
     perm:async()=>{try{const r=await Notification.requestPermission();toast(r==='granted'?'Avisos ativados neste aparelho':'O navegador não permitiu avisos aqui')}catch(e){toast('Este navegador não permite avisos nesta janela')}}};
   on('[data-act]','click',b=>act[b.dataset.act]&&act[b.dataset.act]());
