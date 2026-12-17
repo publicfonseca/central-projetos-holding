@@ -446,7 +446,7 @@ async function gerarPdfAtiv(){
 let linkFeito=false;
 function abrirLink(){if(linkFeito||loaded!==63)return;linkFeito=true;const t=new URLSearchParams(location.search).get('t'),e=t&&by('etapas',t);if(e&&route()==='p-'+e.projetoId){U.drawer=e.id;U.dtab='upd';render()}}
 /* pessoas que podem ser convidadas para uma reunião do projeto */
-const membrosDoProjeto=p=>[...new Set([p.gestorId,...(p.equipe||[]),...etapasOf(p.id).flatMap(e=>[e.responsavelId,...(e.colab||[])])].filter(Boolean))];
+const membrosDoProjeto=p=>[...new Set([p.gestorId,...(p.equipe||[]),...etapasOf(p.id).flatMap(e=>[e.responsavelId,...(e.colab||[])])].filter(id=>id&&by('membros',id)))];
 async function init(){
   const timer=setTimeout(()=>{if(loaded!==63){note='O servidor ainda não respondeu. Os dados aparecerão assim que a conexão voltar.';render()}},10000);
   try{db=await window.claude?.use?.('db')}catch(e){db=null}
