@@ -1,5 +1,5 @@
 // Envia notificações push (navegador/celular) para avisos marcados com pushPendente.
-// Título: Empresa / Projeto / Tarefa / Setor. Toque abre a tarefa (link).
+// Título: Projeto / Tarefa / Setor. Toque abre a tarefa (link).
 // Chaves VAPID vêm do banco (Vault, via função chaves_push). Segredos: AVISO_TOKEN, SITE_URL.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";

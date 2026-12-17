@@ -1,6 +1,6 @@
 // Envia por e-mail (Gmail SMTP) os avisos marcados com enviarEmail e ainda não enviados.
 // Destino: o e-mail do membro (membroId) ou, para convidados de fora, a lista emailsDireto.
-// Assunto e cabeçalho: Empresa / Projeto / Tarefa / Setor. O corpo traz o link da tarefa.
+// Assunto e cabeçalho: Projeto / Tarefa / Setor. O corpo traz o link da tarefa.
 // Segredos no Supabase: GMAIL_USER, GMAIL_APP_PASSWORD, AVISO_TOKEN, SITE_URL.
 import nodemailer from "npm:nodemailer@6.9.13";
 import { createClient } from "npm:@supabase/supabase-js@2";
