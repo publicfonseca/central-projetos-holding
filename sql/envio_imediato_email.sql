@@ -1,5 +1,5 @@
 -- Envio de e-mail imediato ao criar tarefa/reunião + varredura de segurança a cada 30 min.
--- Rodar no SQL Editor do projeto central-projetos-holding (ref ieankkptijpxdqzhpiyt).
+-- Rodar no SQL Editor do projeto projects-empresa (ref srghyzsuosogthwyxvjn).
 
 -- 1) Gatilho: ao gravar uma notificação com e-mail pendente, chama enviar-avisos na hora.
 create or replace function public.disparar_envio_email()
@@ -7,7 +7,7 @@ returns trigger language plpgsql security definer set search_path = public, exte
 begin
   if coalesce(new.data->>'enviarEmail', '') = 'true' and coalesce(new.data->>'emailEnviado', '') <> 'true' then
     perform net.http_post(
-      url := 'https://ieankkptijpxdqzhpiyt.supabase.co/functions/v1/enviar-avisos',
+      url := 'https://srghyzsuosogthwyxvjn.supabase.co/functions/v1/enviar-avisos',
       headers := jsonb_build_object('x-aviso-token', (select decrypted_secret from vault.decrypted_secrets where name = 'aviso_token'))
     );
   end if;
@@ -30,7 +30,7 @@ begin
     where data->>'enviarEmail' = 'true' and coalesce(data->>'emailEnviado', '') <> 'true'
   ) then
     perform net.http_post(
-      url := 'https://ieankkptijpxdqzhpiyt.supabase.co/functions/v1/enviar-avisos',
+      url := 'https://srghyzsuosogthwyxvjn.supabase.co/functions/v1/enviar-avisos',
       headers := jsonb_build_object('x-aviso-token', (select decrypted_secret from vault.decrypted_secrets where name = 'aviso_token'))
     );
   end if;
