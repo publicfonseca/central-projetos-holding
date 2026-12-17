@@ -1,7 +1,10 @@
 // Envia por e-mail (Gmail SMTP) os avisos marcados com enviarEmail e ainda não enviados.
-// Segredos no Supabase: GMAIL_USER, GMAIL_APP_PASSWORD, AVISO_TOKEN (token interno chamado pelo pg_cron).
+// Destino: o e-mail do membro (membroId) ou, para convidados de fora, a lista emailsDireto.
+// Assunto e cabeçalho: Empresa / Projeto / Tarefa / Setor. O corpo traz o link da tarefa.
+// Segredos no Supabase: GMAIL_USER, GMAIL_APP_PASSWORD, AVISO_TOKEN, SITE_URL.
 import nodemailer from "npm:nodemailer@6.9.13";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { montarAviso } from "../_shared/aviso.ts";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
@@ -29,16 +32,27 @@ Deno.serve(async (req) => {
   const falhas: string[] = [];
   try {
     for (const n of pendentes ?? []) {
-      const { data: m } = await sb.from("membros").select("data").eq("id", n.data.membroId).maybeSingle();
-      const para = m?.data?.email;
-      if (!para) { falhas.push(n.id + ': membro sem e-mail'); continue; }
+      let destinos: string[] = [];
+      if (n.data.membroId) {
+        const { data: m } = await sb.from("membros").select("data").eq("id", n.data.membroId).maybeSingle();
+        if (m?.data?.email) destinos = [m.data.email];
+      } else {
+        destinos = Array.isArray(n.data.emailsDireto) ? n.data.emailsDireto : [];
+      }
+      if (!destinos.length) { falhas.push(n.id + ': sem destinatário com e-mail'); continue; }
+
+      const { ctx, link } = await montarAviso(sb, n.data);
+      const texto = String(n.data.texto ?? "");
+      const html = `<div style="font-family:Arial,sans-serif;color:#222;max-width:560px">` +
+        `<p style="color:#555;font-size:13px;margin:0 0 10px">${esc(ctx)}</p>` +
+        `<p style="font-size:16px;margin:0 0 16px">${esc(texto)}</p>` +
+        (link ? `<p><a href="${esc(link)}" style="background:#0073ea;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;display:inline-block">Abrir tarefa no Projects</a></p>` : "") +
+        `<p style="color:#999;font-size:12px">Projects · Central de Projetos da Holding</p></div>`;
       try {
-        await smtp.sendMail({
-          from: `Projects <${user}>`,
-          to: para,
-          subject: 'Projects: aviso de prazo',
-          html: `<p>${esc(String(n.data.texto ?? ''))}</p><p>Acesse o Projects para ver os detalhes.</p>`,
-        });
+        for (const para of destinos) {
+          await smtp.sendMail({ from: `Projects <${user}>`, to: para, subject: ctx || "Projects", html,
+            text: `${ctx}\n\n${texto}${link ? "\n\nAbrir tarefa: " + link : ""}` });
+        }
         await sb.from("notificacoes").update({ data: { ...n.data, emailEnviado: true } }).eq("id", n.id);
         enviados++;
       } catch (e) {
