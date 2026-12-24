@@ -5,6 +5,9 @@
   const SUPABASE_KEY = 'sb_publishable_IFMM1sEEjDYgzRgHnldAxA_6Vv7Frcx';
   const TABLES = ['empresas', 'setores', 'membros', 'projetos', 'etapas', 'notificacoes'];
 
+  // Link vencido ou já usado: o Supabase devolve o motivo no endereço. Lido antes de o cliente limpar a URL.
+  const linkInvalido = /[#&?]error(_code)?=/.test(location.hash + location.search);
+
   let tokenAtual = null;
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -26,17 +29,42 @@
           <div id="lg-msg" style="margin-top:12px;font-size:14px;color:#676879"></div>
         </form>`;
       document.body.appendChild(wrap);
+      const btn = document.getElementById('lg-btn');
+      const msg = document.getElementById('lg-msg');
+      const rotulo = btn.textContent;
+      if (linkInvalido) msg.textContent = 'Este link venceu ou já foi usado. Peça um novo abaixo e abra só o e-mail mais recente.';
+      // Trava o botão durante o intervalo mínimo que o servidor exige entre dois envios.
+      const aguardar = (seg) => {
+        const fim = Date.now() + seg * 1000;
+        btn.disabled = true;
+        btn.style.opacity = '.6';
+        const passo = () => {
+          const falta = Math.ceil((fim - Date.now()) / 1000);
+          if (falta > 0) { btn.textContent = 'Reenviar em ' + falta + ' s'; setTimeout(passo, 500); return; }
+          btn.disabled = false;
+          btn.style.opacity = '';
+          btn.textContent = rotulo;
+        };
+        passo();
+      };
+      const ENVIADO = 'Link enviado! Abra o e-mail mais recente (assunto "Your sign-in link") e clique em "Sign in". Se não encontrar, confira o spam.';
       document.getElementById('lg-form').onsubmit = async (e) => {
         e.preventDefault();
-        const btn = document.getElementById('lg-btn');
-        const msg = document.getElementById('lg-msg');
+        if (btn.disabled) return;
         btn.disabled = true;
+        btn.textContent = 'Enviando...';
         const { error } = await sb.auth.signInWithOtp({
           email: document.getElementById('lg-mail').value.trim(),
           options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname }
         });
+        if (!error) { msg.textContent = ENVIADO; aguardar(60); return; }
+        const espera = /after (\d+) seconds?/i.exec(error.message || '');
+        if (espera) { msg.textContent = 'Um link já foi enviado há instantes. ' + ENVIADO.replace('Link enviado! ', ''); aguardar(Number(espera[1]) + 1); return; }
         btn.disabled = false;
-        msg.textContent = error ? 'Não foi possível enviar: ' + error.message : 'Pronto! Abra o link que chegou no seu e-mail.';
+        btn.textContent = rotulo;
+        msg.textContent = /signups? not allowed/i.test(error.message || '')
+          ? 'Este e-mail ainda não tem acesso. Peça ao administrador para enviar o convite.'
+          : 'Não foi possível enviar: ' + error.message;
       };
       sb.auth.onAuthStateChange((_ev, session) => {
         if (session) { wrap.remove(); resolve(session); }

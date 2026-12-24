@@ -15,12 +15,8 @@ Deno.serve(async (req) => {
   const user = Deno.env.get("GMAIL_USER")!;
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-  const { data: pendentes, error } = await sb
-    .from("notificacoes")
-    .select("id,data")
-    .eq("data->>enviarEmail", "true")
-    .or("data->>emailEnviado.is.null,data->>emailEnviado.neq.true")
-    .limit(50);
+  // Reserva os avisos antes de enviar: chamadas simultâneas nunca pegam o mesmo aviso.
+  const { data: pendentes, error } = await sb.rpc("reservar_avisos_email", { limite: 50 });
   if (error) return new Response(error.message, { status: 500 });
 
   const smtp = nodemailer.createTransport({
@@ -53,7 +49,8 @@ Deno.serve(async (req) => {
           await smtp.sendMail({ from: `Projects <${user}>`, to: para, subject: ctx || "Projects", html,
             text: `${ctx}\n\n${texto}${link ? "\n\nAbrir tarefa: " + link : ""}` });
         }
-        await sb.from("notificacoes").update({ data: { ...n.data, emailEnviado: true } }).eq("id", n.id);
+        const { error: errMarca } = await sb.rpc("marcar_email_enviado", { aviso: n.id });
+        if (errMarca) falhas.push(n.id + ': enviado, mas não marcado: ' + errMarca.message);
         enviados++;
       } catch (e) {
         falhas.push(n.id + ': ' + (e as Error).message);

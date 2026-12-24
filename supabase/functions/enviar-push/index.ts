@@ -14,17 +14,14 @@ Deno.serve(async (req) => {
   if (errChaves || !chaves) return new Response("chaves indisponíveis", { status: 500 });
 
   const vapid = { subject: "mailto:publicfonseca@gmail.com", publicKey: chaves.public, privateKey: chaves.private };
-  const { data: pendentes, error } = await sb
-    .from("notificacoes").select("id,data").eq("data->>pushPendente", "true").limit(100);
+  // A reserva já baixa o pushPendente: chamadas simultâneas nunca pegam o mesmo aviso.
+  const { data: pendentes, error } = await sb.rpc("reservar_avisos_push", { limite: 100 });
   if (error) return new Response(error.message, { status: 500 });
 
   let enviados = 0;
   let removidos = 0;
   for (const n of pendentes ?? []) {
-    if (!n.data.membroId) {
-      await sb.from("notificacoes").update({ data: { ...n.data, pushPendente: false } }).eq("id", n.id);
-      continue;
-    }
+    if (!n.data.membroId) continue;
     const { ctx, link } = await montarAviso(sb, n.data);
     const { data: inscricoes } = await sb
       .from("push_inscricoes").select("membro_id,subscription").eq("membro_id", n.data.membroId);
@@ -42,7 +39,6 @@ Deno.serve(async (req) => {
         }
       }
     }
-    await sb.from("notificacoes").update({ data: { ...n.data, pushPendente: false } }).eq("id", n.id);
   }
   return Response.json({ enviados, removidos, avisos: pendentes?.length ?? 0 });
 });
