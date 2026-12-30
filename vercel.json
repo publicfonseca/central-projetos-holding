@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/_blob/:path*",
-      "destination": "https://ieankkptijpxdqzhpiyt.supabase.co/storage/v1/object/public/anexos/:path*"
+      "destination": "https://srghyzsuosogthwyxvjn.supabase.co/storage/v1/object/public/anexos/:path*"
     }
   ]
 }

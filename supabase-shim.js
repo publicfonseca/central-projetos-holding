@@ -190,7 +190,19 @@
     };
   }
 
-  /* ---------- arquivos: bucket público "anexos" (links aleatórios) ---------- */
+  /* ---------- arquivos: bucket privado "anexos" (abre com link temporário) ---------- */
+  document.addEventListener('click', async (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="/_blob/"]');
+    if (!a) return;
+    e.preventDefault();
+    // A aba é aberta já no clique para o navegador não bloquear como pop-up.
+    const aba = window.open('', '_blank');
+    if (aba) aba.opener = null;
+    const { data, error } = await sb.storage.from('anexos').createSignedUrl(a.getAttribute('href').slice('/_blob/'.length), 300);
+    if (error) { if (aba) aba.close(); alert('Não foi possível abrir o anexo: ' + error.message); return; }
+    if (aba) aba.location.replace(data.signedUrl);
+    else location.assign(data.signedUrl);
+  }, true);
   const assets = {
     async upload(file) {
       const id = crypto.randomUUID().replace(/-/g, '');
