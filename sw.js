@@ -1,6 +1,6 @@
 // Service worker: a versão da web é sempre a mais nova; o cache só serve
 // como reserva quando não há conexão. Dados do Supabase nunca são guardados.
-const CACHE='central-projetos-v1';
+const CACHE='central-projetos-v2';
 const SHELL=['/','/index.html','/supabase-shim.js','/manifest.webmanifest','/icons/icon-192.png','/icons/icon-512.png'];
 
 self.addEventListener('install',e=>{
